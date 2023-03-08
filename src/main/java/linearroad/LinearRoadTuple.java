@@ -62,6 +62,14 @@ public class LinearRoadTuple {
     this.type = type;
   }
 
+  public long getTime() {
+    return time;
+  }
+
+  public void setTime(long time) {
+    this.time = time;
+  }
+
   public long getVid() {
     return vid;
   }
