@@ -6,7 +6,7 @@ import common.util.Util;
 import component.operator.Operator;
 import component.sink.Sink;
 import component.source.Source;
-import linearroad.LinearRoadTuple;
+import linearroad.TupleInput;
 import query.Query;
 
 public class LiebreTest {
@@ -20,14 +20,14 @@ public class LiebreTest {
 
         Source<String> i1 = q.addTextFileSource("I1", inputFile);
 
-        Operator<String, LinearRoadTuple> inputReader = q.addMapOperator(
+        Operator<String, TupleInput> inputReader = q.addMapOperator(
                 "map",
-                LinearRoadTuple::fromReading);
+                TupleInput::fromReading);
 
-        Operator<LinearRoadTuple, LinearRoadTuple> filter = q.addFilterOperator("filter",
+        Operator<TupleInput, TupleInput> filter = q.addFilterOperator("filter",
                 tuple -> tuple.getSpeed() == 0);
 
-        Sink<LinearRoadTuple> o1 = q.addTextFileSink("o1", outputFile, true);
+        Sink<TupleInput> o1 = q.addTextFileSink("o1", outputFile, true);
 
         q.connect(i1, inputReader)
                 .connect(inputReader, filter)

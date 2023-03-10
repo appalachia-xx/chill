@@ -5,11 +5,11 @@ import java.io.FileReader;
 import java.io.FileWriter;
 import java.io.IOException;
 
-import linearroad.LinearRoadTuple;
+import linearroad.TupleInput;
 
 public class InputDataParser {
     public static void main(String[] args) {
-    
+
         String inputFile = args[0];
         String outputFile = args[1];
         int xway = Integer.parseInt(args[2]);
@@ -20,11 +20,12 @@ public class InputDataParser {
 
             String line;
             while ((line = reader.readLine()) != null) {
-                LinearRoadTuple t = LinearRoadTuple.fromReading(line);
+                TupleInput t = TupleInput.fromReading(line);
                 if (t.getType() == 0) {
-                    t.setXway(xway);
-                    t.setTime(t.getTime()+timestampShift);
-                    writer.write(t.toString() + "\n");
+                    // Need to write out explicitely since timestamp field is final
+                    writer.write(t.getType() + "," + t.getTimestamp() + timestampShift + "," + t.getVid() + ","
+                            + t.getSpeed() + "," + xway + "," + t.getLane() + "," + t.getDir() + "," + t.getSeg() + ","
+                            + t.getPos() + "\n");
                 }
             }
 

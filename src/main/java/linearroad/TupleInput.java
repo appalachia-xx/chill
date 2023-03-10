@@ -4,11 +4,12 @@ package linearroad;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-public class LinearRoadTuple {
+import common.tuple.BaseRichTuple;
+
+public class TupleInput extends BaseRichTuple{
 
   public static final Pattern DELIMITER_PATTERN = Pattern.compile(",");
   private int type;
-  private long time;
   private long vid;
   private int speed;
   private int xway;
@@ -16,19 +17,18 @@ public class LinearRoadTuple {
   private int dir;
   private int seg;
   private int pos;
-  private long stimulus;
 
-  public static LinearRoadTuple fromReading(String reading) {
+  public static TupleInput fromReading(String reading) {
     try {
       String[] tokens = DELIMITER_PATTERN.split(reading.trim());
-      return new LinearRoadTuple(tokens);
+      return new TupleInput(tokens);
     } catch (Exception exception) {
       throw new IllegalArgumentException(String.format(
           "Failed to parse reading: %s", reading), exception);
     }
   }
 
-  protected LinearRoadTuple(String[] readings) {
+  protected TupleInput(String[] readings) {
     this(Integer
             .valueOf(readings[0]), Long.valueOf(readings[1]),
         Integer.valueOf(readings[2]), Integer
@@ -40,10 +40,10 @@ public class LinearRoadTuple {
             .valueOf(readings[8]), System.currentTimeMillis());
   }
 
-  protected LinearRoadTuple(int type, long time, int vid, int speed,
+  protected TupleInput(int type, long time, int vid, int speed,
       int xway, int lane, int dir, int seg, int pos, long stimulus) {
+        super(stimulus,time,xway+"-"+vid);
     this.type = type;
-    this.time = time;
     this.vid = vid;
     this.speed = speed;
     this.xway = xway;
@@ -51,7 +51,6 @@ public class LinearRoadTuple {
     this.dir = dir;
     this.seg = seg;
     this.pos = pos;
-    this.stimulus = stimulus;
   }
 
   public int getType() {
@@ -60,14 +59,6 @@ public class LinearRoadTuple {
 
   public void setType(int type) {
     this.type = type;
-  }
-
-  public long getTime() {
-    return time;
-  }
-
-  public void setTime(long time) {
-    this.time = time;
   }
 
   public long getVid() {
@@ -137,7 +128,7 @@ public class LinearRoadTuple {
     if (!super.equals(o)) {
       return false;
     }
-    LinearRoadTuple that = (LinearRoadTuple) o;
+    TupleInput that = (TupleInput) o;
     return type == that.type &&
         vid == that.vid &&
         speed == that.speed &&
@@ -155,7 +146,7 @@ public class LinearRoadTuple {
 
   @Override
   public String toString() {
-    return type + "," + time + "," + vid + "," + speed + ","
+    return type + "," + getTimestamp() + "," + vid + "," + speed + ","
         + xway + "," + lane + "," + dir + "," + seg + "," + pos;
   }
 }
