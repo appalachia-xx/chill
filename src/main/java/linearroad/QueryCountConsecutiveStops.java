@@ -23,14 +23,13 @@ public class QueryCountConsecutiveStops {
                 "map",
                 TupleInput::fromReading);
 
-        Operator<TupleInput, TupleInput> filter = q.addFilterOperator("filter",
-                tuple -> tuple.getSpeed() == 0);
-
-        Sink<TupleInput> o1 = q.addTextFileSink("o1", outputFile, true);
+        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L*60L, 60L*60L*4L, new WindowCountStops());
+        
+        Sink<TupleCarStops> o1 = q.addTextFileSink("o1", outputFile, true);
 
         q.connect(i1, inputReader)
-                .connect(inputReader, filter)
-                .connect(filter, o1);
+                .connect(inputReader, agg)
+                .connect(agg, o1);
 
         q.activate();
         Util.sleep(20000);

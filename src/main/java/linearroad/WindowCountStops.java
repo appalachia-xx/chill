@@ -1,16 +1,36 @@
 package linearroad;
 
 import java.util.LinkedList;
-import java.util.List;
+import java.util.Queue;
 
-import component.operator.in1.aggregate.TimeBasedSingleWindow;
+import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
+import component.operator.in1.aggregate.TimeWindowAddSlide;
 
-public class WindowCountStops implements TimeBasedSingleWindow<TupleInput,TupleCarStops> {
+public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCarStops> {
 
-    List<TupleInput> tuples;
+    Queue<TupleInput> tuples;
+    long currentWinLeftBoundary;
 
-    private WindowCountStops() {
+    public WindowCountStops() {
         tuples = new LinkedList<>();
+    }
+
+    @Override
+    public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
+        return new WindowCountStops();
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return tuples.isEmpty();
+    }
+
+    @Override
+    public void slideTo(long ts) {
+        while (!tuples.isEmpty() && tuples.peek().getTimestamp() < ts) {
+            tuples.poll();
+        }
+        currentWinLeftBoundary = ts;
     }
 
     @Override
@@ -19,32 +39,18 @@ public class WindowCountStops implements TimeBasedSingleWindow<TupleInput,TupleC
     }
 
     @Override
-    public TimeBasedSingleWindow<TupleInput, TupleCarStops> factory() {
-        return new WindowCountStops();
-    }
-
-    @Override
     public TupleCarStops getAggregatedResult() {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAggregatedResult'");
+        boolean stopped = false;
+        int stops = 0;
+        for (TupleInput t : tuples) {
+            if (!stopped && t.getSpeed() == 0) {
+                stops++;
+                stopped = true;
+            } else if (stopped && t.getSpeed() > 0) {
+                stopped = false;
+            }
+        }
+        return new TupleCarStops(currentWinLeftBoundary, Long.valueOf(key), stops, System.currentTimeMillis());
     }
 
-    @Override
-    public void remove(TupleInput arg0) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'remove'");
-    }
-
-    @Override
-    public void setKey(String arg0) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'setKey'");
-    }
-
-    @Override
-    public void setStartTimestamp(long arg0) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'setStartTimestamp'");
-    }
-    
 }
