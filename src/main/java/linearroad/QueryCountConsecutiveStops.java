@@ -23,7 +23,7 @@ public class QueryCountConsecutiveStops {
                 "map",
                 TupleInput::fromReading);
 
-        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L*60L, 60L*60L*4L, new WindowCountStops());
+        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L*60L*4L, 60L*10L, new WindowCountStops());
         
         Sink<TupleCarStops> o1 = q.addTextFileSink("o1", outputFile, true);
 
@@ -32,7 +32,7 @@ public class QueryCountConsecutiveStops {
                 .connect(agg, o1);
 
         q.activate();
-        Util.sleep(20000);
+        Util.sleep(120000);
         q.deActivate();
     }
 
