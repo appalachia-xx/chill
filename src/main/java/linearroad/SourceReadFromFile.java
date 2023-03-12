@@ -9,8 +9,10 @@ import org.apache.commons.lang3.Validate;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import common.metrics.Metric;
 import common.util.Util;
 import component.source.SourceFunction;
+import query.LiebreContext;
 
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
@@ -20,10 +22,12 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private BufferedReader reader;
     private volatile boolean done = false;
     private boolean enabled;
+    private Metric throughputMetric;
 
     public SourceReadFromFile(String path) {
         Validate.notBlank(path, "path");
         this.path = path;
+        throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
     }
 
     @Override
@@ -33,7 +37,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         Util.sleep(IDLE_SLEEP);
         return null;
       }
-      return TupleInput.fromReading(readNextLine());
+      throughputMetric.record(1);
+      String t = readNextLine();
+      return t == null ? null : TupleInput.fromReading(t);
     }
 
     private String readNextLine() {
@@ -60,6 +66,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             throw new IllegalArgumentException(String.format("File not found: %s", path));
         }
         this.enabled = true;
+        throughputMetric.enable();
     }
 
     @Override
@@ -75,6 +82,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         } catch (IOException e) {
             LOGGER.warn("Problem closing file {}: {}", path, e);
         }
+        throughputMetric.disable();
     }
 
     @Override

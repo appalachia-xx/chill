@@ -24,7 +24,7 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile));
 
-        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L * 60L * 4L, 60L * 10L,
+        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L * 60L * 1L, 60L * 10L,
                 new WindowCountStops());
 
         Sink<TupleCarStops> o1 = q.addTextFileSink("o1", outputFile, true);

@@ -7,21 +7,11 @@ import common.tuple.BaseRichTuple;
 
 public class TupleCarStops extends BaseRichTuple {
 
-  private long vid;
   private int stops;
 
-  public TupleCarStops(long time, long vid, int stops, long stimulus) {
-    super(stimulus,time,vid+"");
-    this.vid = vid;
+  public TupleCarStops(long time, String key, int stops, long stimulus) {
+    super(stimulus,time,key);
     this.stops = stops;
-  }
-
-  public long getVid() {
-    return vid;
-  }
-
-  public void setVid(long vid) {
-    this.vid = vid;
   }
 
   public int getStops() {
@@ -44,16 +34,16 @@ public class TupleCarStops extends BaseRichTuple {
       return false;
     }
     TupleCarStops that = (TupleCarStops) o;
-    return vid == that.vid && stops == that.stops;
+    return stops == that.stops;
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(super.hashCode(), vid, stops);
+    return Objects.hash(super.hashCode(), stops);
   }
 
   @Override
   public String toString() {
-    return getTimestamp() + "," + vid + "," + stops;
+    return getTimestamp() + "," + key + "," + stops;
   }
 }
