@@ -20,6 +20,9 @@ public class QueryCountConsecutiveStops {
         final String inputFile = args[1];
         final String outputFile = reportFolder + File.separator + "temp.csv";
 
+        long heapSize = Runtime.getRuntime().totalMemory();
+        System.out.println("Heap Size = " + heapSize);
+
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
@@ -35,7 +38,7 @@ public class QueryCountConsecutiveStops {
             @Override
             public void accept(TupleCarStops arg0) {
             }
-            
+
         }));
 
         q.connect(s, agg).connect(agg, o1);

@@ -15,9 +15,11 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     String key;
     int instanceNumber;
     int parallelismDegree;
+    long tuplesSize;
 
     public WindowCountStops() {
         tuples = new LinkedList<>();
+        tuplesSize = 0;
     }
 
     @Override
@@ -38,7 +40,8 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     @Override
     public void slideTo(long ts) {
         while (!tuples.isEmpty() && tuples.peek().getTimestamp() < ts) {
-            tuples.poll();
+            TupleInput t = tuples.poll();
+            tuplesSize -= Integer.BYTES*7 + Long.BYTES*3 + Character.BYTES*t.getKey().length();
         }
         currentWinLeftBoundary = ts;
     }
@@ -46,6 +49,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     @Override
     public void add(TupleInput t) {
         tuples.add(t);
+        tuplesSize += Integer.BYTES*7 + Long.BYTES*3 + Character.BYTES*t.getKey().length();
     }
 
     @Override
@@ -81,6 +85,11 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     @Override
     public int getNumberOfTuples() {
         return tuples.size();
+    }
+
+    @Override
+    public long getSizeInBytes() {
+        return tuplesSize;
     }
 
 }

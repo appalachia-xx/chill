@@ -24,6 +24,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
     private Metric windowsMetric;
     private Metric tuplesMetric;
+    private Metric memoryMetric;
 
     public WoostAggregate(
             String id,
@@ -37,6 +38,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         this.aggregateWindow = aggregateWindow;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
+        memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
     }
 
     @Override
@@ -44,6 +46,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         super.enable();
         windowsMetric.enable();
         tuplesMetric.enable();
+        memoryMetric.enable();
     }
 
     @Override
@@ -51,6 +54,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         super.disable();
         windowsMetric.disable();
         tuplesMetric.disable();
+        memoryMetric.disable();
     }
 
     public List<OUT> processTupleIn1(IN t) {
@@ -86,10 +90,18 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     windows.put(earliestWinStartTS + WA, new HashMap<>());
                 }
                 for (String s : windows.get(earliestWinStartTS).keySet()) {
+                    
                     int winSizeBeforeSlide = windows.get(earliestWinStartTS).get(s).getNumberOfTuples();
+                    long winMemBeforeSlide = windows.get(earliestWinStartTS).get(s).getSizeInBytes();
+                    
                     windows.get(earliestWinStartTS).get(s).slideTo(earliestWinStartTS + WA);
+                    
                     int winSizeAfterSlide = windows.get(earliestWinStartTS).get(s).getNumberOfTuples();
+                    long winMemAfterSlide = windows.get(earliestWinStartTS).get(s).getSizeInBytes();
+
                     tuplesMetric.record(-(winSizeBeforeSlide-winSizeAfterSlide));
+                    memoryMetric.record(-(winMemBeforeSlide-winMemAfterSlide));
+                    
                     if (!windows.get(earliestWinStartTS).get(s).isEmpty()) {
                         windows.get(earliestWinStartTS + WA).put(s, windows.get(earliestWinStartTS).get(s));
                     } else {
@@ -117,8 +129,14 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             windowsMetric.record(1);
         }
 
+        long winMemBeforeAdd = windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).getSizeInBytes();
+
         windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).add(t);
+        
+        long winMemAfterAdd = windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).getSizeInBytes();
+        
         tuplesMetric.record(1);
+        memoryMetric.record(winMemAfterAdd-winMemBeforeAdd);
 
         return result;
     }

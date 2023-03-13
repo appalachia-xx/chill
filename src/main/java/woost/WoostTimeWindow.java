@@ -8,6 +8,8 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
 
     public int getNumberOfTuples();
 
+    public long getSizeInBytes();
+
     public WoostTimeWindow woostFactory();
 
 }
