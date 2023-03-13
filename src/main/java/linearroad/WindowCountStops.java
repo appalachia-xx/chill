@@ -5,6 +5,7 @@ import java.util.Queue;
 
 import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
+import woost.WoostAggregate;
 
 public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCarStops> {
 
@@ -35,7 +36,6 @@ public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCa
 
     @Override
     public void add(TupleInput t) {
-        // System.out.println("adding "+t+" for key "+key);
         tuples.add(t);
     }
 
@@ -51,7 +51,7 @@ public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCa
                 stopped = false;
             }
         }
-        return new TupleCarStops(currentWinLeftBoundary, key, stops, System.currentTimeMillis());
+        return new TupleCarStops(currentWinLeftBoundary, key, stops, WoostAggregate.latestTimestamp);
     }
 
 }

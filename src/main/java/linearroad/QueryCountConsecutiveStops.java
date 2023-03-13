@@ -10,6 +10,7 @@ import component.source.Source;
 import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
+import woost.WoostAggregate;
 
 public class QueryCountConsecutiveStops {
 
@@ -24,8 +25,9 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile));
 
-        Operator<TupleInput, TupleCarStops> agg = q.addTimeAggregateOperator("agg", 60L * 60L * 1L, 60L * 10L,
-                new WindowCountStops());
+        Operator<TupleInput, TupleCarStops> agg = q
+                .addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, 60L * 60L * 1L, 60L * 10L,
+                        new WindowCountStops()));
 
         Sink<TupleCarStops> o1 = q.addTextFileSink("o1", outputFile, true);
 
