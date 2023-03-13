@@ -1,0 +1,13 @@
+package woost;
+
+import common.tuple.RichTuple;
+import component.operator.in1.aggregate.TimeWindowAddSlide;
+
+public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> extends
+        TimeWindowAddSlide<IN, OUT> {
+
+    public int getNumberOfTuples();
+
+    public WoostTimeWindow woostFactory();
+
+}

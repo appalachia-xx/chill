@@ -6,11 +6,15 @@ import java.util.Queue;
 import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
 import woost.WoostAggregate;
+import woost.WoostTimeWindow;
 
-public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCarStops> {
+public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarStops> {
 
     Queue<TupleInput> tuples;
     long currentWinLeftBoundary;
+    String key;
+    int instanceNumber;
+    int parallelismDegree;
 
     public WindowCountStops() {
         tuples = new LinkedList<>();
@@ -18,6 +22,11 @@ public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCa
 
     @Override
     public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
+        return new WindowCountStops();
+    }
+
+    @Override
+    public WoostTimeWindow woostFactory() {
         return new WindowCountStops();
     }
 
@@ -51,7 +60,27 @@ public class WindowCountStops extends BaseTimeWindowAddSlide<TupleInput, TupleCa
                 stopped = false;
             }
         }
-        return new TupleCarStops(currentWinLeftBoundary, key, stops, WoostAggregate.latestTimestamp);
+        return new TupleCarStops(currentWinLeftBoundary, key, stops, WoostAggregate.latestStimulus);
+    }
+
+    @Override
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    @Override
+    public void setInstanceNumber(int n) {
+        instanceNumber = n;
+    }
+
+    @Override
+    public void setParallelismDegree(int d) {
+        parallelismDegree = d;
+    }
+
+    @Override
+    public int getNumberOfTuples() {
+        return tuples.size();
     }
 
 }
