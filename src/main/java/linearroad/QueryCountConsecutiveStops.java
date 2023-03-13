@@ -6,6 +6,7 @@ import common.metrics.Metrics;
 import common.util.Util;
 import component.operator.Operator;
 import component.sink.Sink;
+import component.sink.SinkFunction;
 import component.source.Source;
 import component.source.SourceFunction;
 import query.LiebreContext;
@@ -29,7 +30,13 @@ public class QueryCountConsecutiveStops {
                 .addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, 60L * 60L * 1L, 60L * 10L,
                         new WindowCountStops()));
 
-        Sink<TupleCarStops> o1 = q.addTextFileSink("o1", outputFile, true);
+        Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
+
+            @Override
+            public void accept(TupleCarStops arg0) {
+            }
+            
+        }));
 
         q.connect(s, agg).connect(agg, o1);
 
