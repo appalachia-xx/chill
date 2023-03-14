@@ -4,6 +4,7 @@ import java.io.BufferedReader;
 import java.io.FileNotFoundException;
 import java.io.FileReader;
 import java.io.IOException;
+import java.util.Random;
 
 import org.apache.commons.lang3.Validate;
 import org.apache.logging.log4j.LogManager;
@@ -24,10 +25,13 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private boolean enabled;
     private Metric throughputMetric;
 
+    private Random r;
+
     public SourceReadFromFile(String path) {
         Validate.notBlank(path, "path");
         this.path = path;
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
+        r = new Random();
     }
 
     @Override
@@ -36,6 +40,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         LOGGER.debug("Finished processing input. Sleeping...");
         Util.sleep(IDLE_SLEEP);
         return null;
+      }
+      if (r.nextDouble()<0.01) {
+        Util.sleep(1);
       }
       throughputMetric.record(1);
       String t = readNextLine();

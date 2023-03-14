@@ -30,7 +30,7 @@ public class QueryCountConsecutiveStops {
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile));
 
         Operator<TupleInput, TupleCarStops> agg = q
-                .addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, 60L * 60L * 1L, 60L * 10L,
+                .addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, 60L * 60L * 1L, 60L * 1L,
                         new WindowCountStops()));
 
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
@@ -44,7 +44,7 @@ public class QueryCountConsecutiveStops {
         q.connect(s, agg).connect(agg, o1);
 
         q.activate();
-        Util.sleep(120000);
+        Util.sleep(1200000);
         q.deActivate();
     }
 
