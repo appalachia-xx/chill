@@ -26,6 +26,31 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric tuplesMetric;
     private Metric memoryMetric;
 
+    // compression related
+    private boolean compressionActive;
+    private long compressionTimeThreshold;
+    private Metric compressionsMetric;
+    private Metric decompressionMetric;
+
+    public WoostAggregate(
+            String id,
+            int instance,
+            int parallelismDegree,
+            long windowSize,
+            long windowSlide,
+            WoostTimeWindow<IN, OUT> aggregateWindow,
+            boolean compressionActive,
+            long compressionTimeThreshold) {
+        super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
+        windows = new TreeMap<>();
+        this.aggregateWindow = aggregateWindow;
+        this.compressionActive = compressionActive;
+        this.compressionTimeThreshold = compressionTimeThreshold;
+        windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
+        tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
+        memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
+    }
+
     public WoostAggregate(
             String id,
             int instance,
@@ -33,12 +58,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             long windowSize,
             long windowSlide,
             WoostTimeWindow<IN, OUT> aggregateWindow) {
-        super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
-        windows = new TreeMap<>();
-        this.aggregateWindow = aggregateWindow;
-        windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
-        tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
-        memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
+        this(id,instance,parallelismDegree,windowSize,windowSlide,aggregateWindow,false,Long.MAX_VALUE);
     }
 
     @Override
