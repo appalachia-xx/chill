@@ -2,8 +2,12 @@ package linearroad;
 
 import java.io.File;
 
+import org.apache.commons.cli.CommandLine;
+import org.apache.commons.cli.CommandLineParser;
+import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.Options;
+import org.apache.commons.cli.ParseException;
 
 import common.metrics.Metrics;
 import common.util.Util;
@@ -18,21 +22,22 @@ import woost.WoostAggregate;
 
 public class QueryCountConsecutiveStops {
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws ParseException {
 
         Options options = new Options();
         options.addOption("i", "inputFile", true, "Input file path");
         options.addOption("s", "statsFolder", true, "Output folder for stats");
         options.addOption("h", "help", false, "Print usage");
         options.addOption("c", "compressionEnabled", true, "Defines whether compression should be enabled or not");
-        
-                                 
-        final String reportFolder = args[0];
-        final String inputFile = args[1];
-        final String outputFile = reportFolder + File.separator + "temp.csv";
+        options.addOption("d", "compressionThreshold", true, "Defines the compression threshold");
 
-        long heapSize = Runtime.getRuntime().totalMemory();
-        System.out.println("Heap Size = " + heapSize);
+        // long heapSize = Runtime.getRuntime().totalMemory();
+        // System.out.println("Heap Size = " + heapSize);
+
+        CommandLineParser parser = new DefaultParser();
+        CommandLine cmd = parser.parse(options, args);
+        String reportFolder = cmd.getOptionValue("s");
+        String inputFile = cmd.getOptionValue("i");
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
