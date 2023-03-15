@@ -49,6 +49,12 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
+
+        // I am always creating the metrics, even if not used, so that each experiment
+        // produces the same files
+        compressionsMetric = LiebreContext.userMetrics().newCountPerSecondMetric("compressions", "count");
+        decompressionMetric = LiebreContext.userMetrics().newCountPerSecondMetric("decompressions", "count");
+
     }
 
     public WoostAggregate(
@@ -58,7 +64,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             long windowSize,
             long windowSlide,
             WoostTimeWindow<IN, OUT> aggregateWindow) {
-        this(id,instance,parallelismDegree,windowSize,windowSlide,aggregateWindow,false,Long.MAX_VALUE);
+        this(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, false, Long.MAX_VALUE);
     }
 
     @Override
@@ -67,6 +73,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windowsMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
+        compressionsMetric.enable();
+        decompressionMetric.enable();
     }
 
     @Override
@@ -75,6 +83,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windowsMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
+        compressionsMetric.disable();
+        decompressionMetric.disable();
     }
 
     public List<OUT> processTupleIn1(IN t) {
@@ -87,18 +97,25 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         latestTimestamp = t.getTimestamp();
 
-        long earliestWinStartTSforT = getEarliestWinStartTS(latestTimestamp);
+        long tL = getEarliestWinStartTS(latestTimestamp);
 
         // Managing of stale windows
         boolean purgingNotDone = true;
         while (purgingNotDone && windows.size() > 0) {
 
-            long earliestWinStartTS = windows.firstKey();
+            long l = windows.firstKey();
 
-            if (earliestWinStartTS + WS <= latestTimestamp) {
+            if (l + WS <= latestTimestamp) {
 
                 // Produce results for stale windows
-                for (TimeWindowAddSlide<IN, OUT> w : windows.get(earliestWinStartTS).values()) {
+                for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
+
+                    // Compression related
+                    if (w.isCompressed()) {
+                        w.decompress();
+                        decompressionMetric.record(1);
+                    }
+
                     OUT outT = w.getAggregatedResult();
                     if (outT != null) {
                         result.add(outT);
@@ -106,57 +123,82 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 }
 
                 // Shift windows
-                if (!windows.containsKey(earliestWinStartTS + WA)) {
-                    windows.put(earliestWinStartTS + WA, new HashMap<>());
+                if (!windows.containsKey(l + WA)) {
+                    windows.put(l + WA, new HashMap<>());
                 }
-                for (String s : windows.get(earliestWinStartTS).keySet()) {
-                    
-                    int winSizeBeforeSlide = windows.get(earliestWinStartTS).get(s).getNumberOfTuples();
-                    long winMemBeforeSlide = windows.get(earliestWinStartTS).get(s).getSizeInBytes();
-                    
-                    windows.get(earliestWinStartTS).get(s).slideTo(earliestWinStartTS + WA);
-                    
-                    int winSizeAfterSlide = windows.get(earliestWinStartTS).get(s).getNumberOfTuples();
-                    long winMemAfterSlide = windows.get(earliestWinStartTS).get(s).getSizeInBytes();
+                for (String s : windows.get(l).keySet()) {
 
-                    tuplesMetric.record(-(winSizeBeforeSlide-winSizeAfterSlide));
-                    memoryMetric.record(-(winMemBeforeSlide-winMemAfterSlide));
-                    
-                    if (!windows.get(earliestWinStartTS).get(s).isEmpty()) {
-                        windows.get(earliestWinStartTS + WA).put(s, windows.get(earliestWinStartTS).get(s));
+                    int winSizeBeforeSlide = windows.get(l).get(s).getNumberOfTuples();
+                    long winMemBeforeSlide = windows.get(l).get(s).getSizeInBytes();
+
+                    windows.get(l).get(s).slideTo(l + WA);
+
+                    int winSizeAfterSlide = windows.get(l).get(s).getNumberOfTuples();
+                    long winMemAfterSlide = windows.get(l).get(s).getSizeInBytes();
+
+                    tuplesMetric.record(-(winSizeBeforeSlide - winSizeAfterSlide));
+                    memoryMetric.record(-(winMemBeforeSlide - winMemAfterSlide));
+
+                    if (!windows.get(l).get(s).isEmpty()) {
+                        windows.get(l + WA).put(s, windows.get(l).get(s));
                     } else {
                         windowsMetric.record(-1);
                     }
                 }
-                
-                windows.remove(earliestWinStartTS);
+
+                windows.remove(l);
 
             } else {
                 purgingNotDone = false;
             }
         }
 
+        String k = keyExtractor.getKey(t);
+
         // Add contribution of this tuple
-        if (!windows.containsKey(earliestWinStartTSforT)) {
-            windows.put(earliestWinStartTSforT, new HashMap<>());
+        if (!windows.containsKey(tL)) {
+            windows.put(tL, new HashMap<>());
         }
-        if (!windows.get(earliestWinStartTSforT).containsKey(keyExtractor.getKey(t))) {
-            windows.get(earliestWinStartTSforT).put(keyExtractor.getKey(t), aggregateWindow.woostFactory());
-            windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).setKey(keyExtractor.getKey(t));
-            windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).setInstanceNumber(instance);
-            windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).setParallelismDegree(parallelismDegree);
-            windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).slideTo(earliestWinStartTSforT);
+        if (!windows.get(tL).containsKey(k)) {
+            windows.get(tL).put(k, aggregateWindow.woostFactory());
+            windows.get(tL).get(k).setKey(k);
+            windows.get(tL).get(k).setInstanceNumber(instance);
+            windows.get(tL).get(k).setParallelismDegree(parallelismDegree);
+            windows.get(tL).get(k).slideTo(tL);
             windowsMetric.record(1);
         }
 
-        long winMemBeforeAdd = windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).getSizeInBytes();
+        long winMemBeforeAdd = windows.get(tL).get(k).getSizeInBytes();
 
-        windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).add(t);
-        
-        long winMemAfterAdd = windows.get(earliestWinStartTSforT).get(keyExtractor.getKey(t)).getSizeInBytes();
-        
+        // Compression related
+        if (windows.get(tL).get(k).isCompressed()) {
+            windows.get(tL).get(k).decompress();
+            decompressionMetric.record(1);
+        }
+
+        windows.get(tL).get(k).add(t);
+
+        long winMemAfterAdd = windows.get(tL).get(k).getSizeInBytes();
+
         tuplesMetric.record(1);
-        memoryMetric.record(winMemAfterAdd-winMemBeforeAdd);
+        memoryMetric.record(winMemAfterAdd - winMemBeforeAdd);
+
+        // Compression related
+        long l = windows.firstKey();
+
+        while (windows.containsKey(l) && latestTimestamp - l >= compressionTimeThreshold) {
+
+            // Produce results for stale windows
+            for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
+                if (!w.isCompressed()) {
+                    w.compress();
+                    compressionsMetric.record(1);
+                }
+            }
+
+            l += WA;
+
+        }
 
         return result;
     }
