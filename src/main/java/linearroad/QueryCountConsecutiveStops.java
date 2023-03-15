@@ -2,6 +2,9 @@ package linearroad;
 
 import java.io.File;
 
+import org.apache.commons.cli.Option;
+import org.apache.commons.cli.Options;
+
 import common.metrics.Metrics;
 import common.util.Util;
 import component.operator.Operator;
@@ -16,6 +19,14 @@ import woost.WoostAggregate;
 public class QueryCountConsecutiveStops {
 
     public static void main(String[] args) {
+
+        Options options = new Options();
+        options.addOption("i", "inputFile", true, "Input file path");
+        options.addOption("s", "statsFolder", true, "Output folder for stats");
+        options.addOption("h", "help", false, "Print usage");
+        options.addOption("c", "compressionEnabled", true, "Defines whether compression should be enabled or not");
+        
+                                 
         final String reportFolder = args[0];
         final String inputFile = args[1];
         final String outputFile = reportFolder + File.separator + "temp.csv";
