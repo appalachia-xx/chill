@@ -17,6 +17,9 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     int parallelismDegree;
     long tuplesSize;
 
+    // Compression related
+    boolean isCompressed;
+
     public WindowCountStops() {
         tuples = new LinkedList<>();
         tuplesSize = 0;
@@ -41,7 +44,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     public void slideTo(long ts) {
         while (!tuples.isEmpty() && tuples.peek().getTimestamp() < ts) {
             TupleInput t = tuples.poll();
-            tuplesSize -= Integer.BYTES*7 + Long.BYTES*3 + Character.BYTES*t.getKey().length();
+            tuplesSize -= Integer.BYTES * 7 + Long.BYTES * 3 + Character.BYTES * t.getKey().length();
         }
         currentWinLeftBoundary = ts;
     }
@@ -49,7 +52,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     @Override
     public void add(TupleInput t) {
         tuples.add(t);
-        tuplesSize += Integer.BYTES*7 + Long.BYTES*3 + Character.BYTES*t.getKey().length();
+        tuplesSize += Integer.BYTES * 7 + Long.BYTES * 3 + Character.BYTES * t.getKey().length();
     }
 
     @Override
@@ -90,6 +93,29 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     @Override
     public long getSizeInBytes() {
         return tuplesSize;
+    }
+
+    @Override
+    public boolean isCompressed() {
+        return isCompressed;
+    }
+
+    @Override
+    public void compress() {
+        if (isCompressed) {
+            throw new UnsupportedOperationException("Cannot invoke method 'compress' on an already compressed window");
+        } else {
+            isCompressed = true;
+        }
+    }
+
+    @Override
+    public void decompress() {
+        if (!isCompressed) {
+            throw new UnsupportedOperationException("Cannot invoke method 'decompress' on an already decompressed window");
+        } else {
+            isCompressed = false;
+        }
     }
 
 }

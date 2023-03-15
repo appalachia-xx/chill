@@ -12,4 +12,11 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
 
     public WoostTimeWindow woostFactory();
 
+    // Compression related
+    public boolean isCompressed();
+
+    public void compress();
+
+    public void decompress();
+
 }
