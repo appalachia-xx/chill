@@ -19,6 +19,7 @@ import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
 import woost.WoostAggregate;
+import woost.WoostAggregateWithCompression;
 
 public class QueryCountConsecutiveStops {
 
@@ -30,6 +31,9 @@ public class QueryCountConsecutiveStops {
         options.addOption("h", "help", false, "Print usage");
         options.addOption("c", "compressionEnabled", true, "Defines whether compression should be enabled or not");
         options.addOption("d", "compressionThreshold", true, "Defines the compression threshold");
+        options.addOption("l", "experimentLength", true, "Length of the experiment in milliseconds");
+        options.addOption("wa", "windowAdvance", true, "Aggregate's window advance");
+        options.addOption("ws", "windowSize", true, "Aggregate's window size");
 
         // long heapSize = Runtime.getRuntime().totalMemory();
         // System.out.println("Heap Size = " + heapSize);
@@ -38,6 +42,11 @@ public class QueryCountConsecutiveStops {
         CommandLine cmd = parser.parse(options, args);
         String reportFolder = cmd.getOptionValue("s");
         String inputFile = cmd.getOptionValue("i");
+        boolean compressionEnabled = Boolean.parseBoolean(cmd.getOptionValue("c", "false"));
+        long compressionThreshold = Long.parseLong(cmd.getOptionValue("d", String.valueOf(Long.MAX_VALUE)));
+        long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
+        long wa = Long.parseLong(cmd.getOptionValue("wa"));
+        long ws = Long.parseLong(cmd.getOptionValue("ws"));
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
@@ -45,9 +54,15 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile));
 
-        Operator<TupleInput, TupleCarStops> agg = q
-                .addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, 60L * 60L * 1L, 60L * 1L,
-                        new WindowCountStops()));
+        Operator<TupleInput, TupleCarStops> agg = null;
+
+        if (compressionEnabled) {
+            agg = q.addOperator(new WoostAggregateWithCompression<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
+                    new WindowCountStops(),compressionThreshold));
+        } else {
+            agg = q.addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
+                    new WindowCountStops()));
+        }
 
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
 
@@ -60,7 +75,7 @@ public class QueryCountConsecutiveStops {
         q.connect(s, agg).connect(agg, o1);
 
         q.activate();
-        Util.sleep(1200000);
+        Util.sleep(experimentLength);
         q.deActivate();
     }
 

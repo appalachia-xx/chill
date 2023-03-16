@@ -9,10 +9,6 @@ import common.metrics.Metric;
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
-import component.operator.in1.aggregate.TimeSWAggregate;
-import component.operator.in1.aggregate.TimeWindowAddRemove;
-import component.operator.in1.aggregate.TimeWindowAddRemoveWrapper;
-import component.operator.in1.aggregate.TimeWindowAddSlide;
 import query.LiebreContext;
 
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
@@ -27,8 +23,6 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric memoryMetric;
 
     // compression related
-    private boolean compressionActive;
-    private long compressionTimeThreshold;
     private Metric compressionsMetric;
     private Metric decompressionMetric;
 
@@ -38,14 +32,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             int parallelismDegree,
             long windowSize,
             long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow,
-            boolean compressionActive,
-            long compressionTimeThreshold) {
+            WoostTimeWindow<IN, OUT> aggregateWindow) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         windows = new TreeMap<>();
         this.aggregateWindow = aggregateWindow;
-        this.compressionActive = compressionActive;
-        this.compressionTimeThreshold = compressionTimeThreshold;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
@@ -55,16 +45,6 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         compressionsMetric = LiebreContext.userMetrics().newCountPerSecondMetric("compressions", "count");
         decompressionMetric = LiebreContext.userMetrics().newCountPerSecondMetric("decompressions", "count");
 
-    }
-
-    public WoostAggregate(
-            String id,
-            int instance,
-            int parallelismDegree,
-            long windowSize,
-            long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow) {
-        this(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, false, Long.MAX_VALUE);
     }
 
     @Override
@@ -109,12 +89,6 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
                 // Produce results for stale windows
                 for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
-
-                    // Compression related
-                    if (w.isCompressed()) {
-                        w.decompress();
-                        decompressionMetric.record(1);
-                    }
 
                     OUT outT = w.getAggregatedResult();
                     if (outT != null) {
@@ -170,35 +144,12 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         long winMemBeforeAdd = windows.get(tL).get(k).getSizeInBytes();
 
-        // Compression related
-        if (windows.get(tL).get(k).isCompressed()) {
-            windows.get(tL).get(k).decompress();
-            decompressionMetric.record(1);
-        }
-
         windows.get(tL).get(k).add(t);
 
         long winMemAfterAdd = windows.get(tL).get(k).getSizeInBytes();
 
         tuplesMetric.record(1);
         memoryMetric.record(winMemAfterAdd - winMemBeforeAdd);
-
-        // Compression related
-        long l = windows.firstKey();
-
-        while (windows.containsKey(l) && latestTimestamp - l >= compressionTimeThreshold) {
-
-            // Produce results for stale windows
-            for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
-                if (!w.isCompressed()) {
-                    w.compress();
-                    compressionsMetric.record(1);
-                }
-            }
-
-            l += WA;
-
-        }
 
         return result;
     }
