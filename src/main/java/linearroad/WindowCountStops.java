@@ -20,6 +20,9 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     // Compression related
     boolean isCompressed;
 
+    // Latency related
+    long latestStimulus;
+
     public WindowCountStops() {
         tuples = new LinkedList<>();
         tuplesSize = 0;
@@ -67,7 +70,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
                 stopped = false;
             }
         }
-        return new TupleCarStops(currentWinLeftBoundary, key, stops, WoostAggregate.latestStimulus);
+        return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
     }
 
     @Override
@@ -117,5 +120,10 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             isCompressed = false;
         }
     }
+
+	@Override
+	public void setLatestStimulus(long latestStimulus) {
+		this.latestStimulus = latestStimulus;
+	}
 
 }

@@ -13,7 +13,7 @@ import query.LiebreContext;
 
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
-    public static volatile long latestStimulus;
+    // public static volatile long latestStimulus;
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private TreeMap<Long, HashMap<String, WoostTimeWindow<IN, OUT>>> windows;
@@ -69,7 +69,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
     public List<OUT> processTupleIn1(IN t) {
 
-        latestStimulus = t.getStimulus();
+        // latestStimulus = t.getStimulus();
 
         List<OUT> result = new LinkedList<OUT>();
 
@@ -90,6 +90,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 // Produce results for stale windows
                 for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
 
+                    w.setLatestStimulus(t.getStimulus());
                     OUT outT = w.getAggregatedResult();
                     if (outT != null) {
                         result.add(outT);

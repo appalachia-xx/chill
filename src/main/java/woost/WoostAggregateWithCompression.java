@@ -17,7 +17,7 @@ import query.LiebreContext;
 
 public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
-    public static volatile long latestStimulus;
+    // public static volatile long latestStimulus;
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private TreeMap<Long, HashMap<String, WoostTimeWindow<IN, OUT>>> windows;
@@ -76,7 +76,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
     public List<OUT> processTupleIn1(IN t) {
 
-        latestStimulus = t.getStimulus();
+        // latestStimulus = t.getStimulus();
 
         List<OUT> result = new LinkedList<OUT>();
 
@@ -103,6 +103,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                         decompressionMetric.record(1);
                     }
 
+                    w.setLatestStimulus(t.getStimulus());
                     OUT outT = w.getAggregatedResult();
                     if (outT != null) {
                         result.add(outT);

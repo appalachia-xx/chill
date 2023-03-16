@@ -19,4 +19,6 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
 
     public void decompress();
 
+    public void setLatestStimulus(long latestStimulus);
+
 }
