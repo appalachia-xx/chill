@@ -125,6 +125,9 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
             } else {
                 purgingNotDone = false;
+                // Recording a 0 on purpose to force the logging of data
+                compressionsMetric.record(0);
+                decompressionMetric.record(0);
             }
         }
 
