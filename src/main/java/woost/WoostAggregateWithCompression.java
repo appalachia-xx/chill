@@ -37,6 +37,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
             long compressionTimeThreshold) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         uncompressedWins = new TreeMap<>();
+        compressedWins = new TreeMap<>();
         this.aggregateWindow = aggregateWindow;
         this.compressionTimeThreshold = compressionTimeThreshold;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
