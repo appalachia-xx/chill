@@ -1,25 +1,19 @@
 package woost;
 
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.Map.Entry;
 
 import common.metrics.Metric;
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
-import component.operator.in1.aggregate.TimeSWAggregate;
-import component.operator.in1.aggregate.TimeWindowAddRemove;
-import component.operator.in1.aggregate.TimeWindowAddRemoveWrapper;
-import component.operator.in1.aggregate.TimeWindowAddSlide;
 import query.LiebreContext;
 
 public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
-
-    // public static volatile long latestStimulus;
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private TreeMap<Long, Map<String, WoostTimeWindow<IN, OUT>>> uncompressedWins;
@@ -29,7 +23,6 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
     private Metric tuplesMetric;
     private Metric memoryMetric;
 
-    // compression related
     private long compressionTimeThreshold;
     private Metric compressionsMetric;
     private Metric decompressionMetric;
@@ -79,92 +72,60 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
     public List<OUT> processTupleIn1(IN t) {
 
+        // Create result
         List<OUT> result = new LinkedList<OUT>();
 
+        // Check timestamps are not decreasing
         checkIncreasingTimestamps(t);
 
+        // Extract tuple info
         latestTimestamp = t.getTimestamp();
-
         long tL = getEarliestWinStartTS(latestTimestamp);
-
-        // Managing of stale windows
-        boolean purgingNotDone = true;
-        while (purgingNotDone && uncompressedWins.size() > 0) {
-
-            long l = uncompressedWins.firstKey();
-
-            if (l + WS <= latestTimestamp) {
-
-                // Produce results for stale windows
-                for (WoostTimeWindow<IN, OUT> w : uncompressedWins.get(l).values()) {
-
-                    // Compression related
-                    if (w.isCompressed()) {
-                        w.decompress();
-                        decompressionMetric.record(1);
-                    }
-
-                    w.setLatestStimulus(t.getStimulus());
-                    OUT outT = w.getAggregatedResult();
-                    if (outT != null) {
-                        result.add(outT);
-                    }
-                }
-
-                // Shift windows
-                if (!uncompressedWins.containsKey(l + WA)) {
-                    uncompressedWins.put(l + WA, new HashMap<>());
-                }
-                for (String s : uncompressedWins.get(l).keySet()) {
-
-                    int winSizeBeforeSlide = uncompressedWins.get(l).get(s).getNumberOfTuples();
-                    long winMemBeforeSlide = uncompressedWins.get(l).get(s).getSizeInBytes();
-
-                    uncompressedWins.get(l).get(s).slideTo(l + WA);
-
-                    int winSizeAfterSlide = uncompressedWins.get(l).get(s).getNumberOfTuples();
-                    long winMemAfterSlide = uncompressedWins.get(l).get(s).getSizeInBytes();
-
-                    tuplesMetric.record(-(winSizeBeforeSlide - winSizeAfterSlide));
-                    memoryMetric.record(-(winMemBeforeSlide - winMemAfterSlide));
-
-                    if (!uncompressedWins.get(l).get(s).isEmpty()) {
-                        uncompressedWins.get(l + WA).put(s, uncompressedWins.get(l).get(s));
-                    } else {
-                        windowsMetric.record(-1);
-                    }
-                }
-
-                uncompressedWins.remove(l);
-
-            } else {
-                purgingNotDone = false;
-            }
-        }
-
         String k = keyExtractor.getKey(t);
+
+        // Produce results (if any)
+        // Find minimum timestamp for both uncompressed and compressed
+        long earliestTsUncompressed = uncompressedWins.isEmpty() ? Long.MAX_VALUE : uncompressedWins.firstKey();
+        long earliestTsCompressed = compressedWins.isEmpty() ? Long.MAX_VALUE : compressedWins.firstKey();
+        long minTs = Long.min(earliestTsUncompressed, earliestTsCompressed);
+
+        while (minTs + WS <= latestTimestamp) {
+
+            // Produce results for compressed (if any)
+            produceResults(minTs, t.getStimulus(), compressedWins, uncompressedWins, true, result);
+
+            // Produce results for uncompressed (if any)
+            produceResults(minTs, t.getStimulus(), uncompressedWins, uncompressedWins, false, result);
+
+            minTs += WA;
+
+        }
 
         // Add contribution of this tuple and update metrics
         WoostTimeWindow<IN, OUT> w = getWindow(tL, k);
-       
         long winMemBeforeAdd = w.getSizeInBytes();
-
         w.add(t);
-
         tuplesMetric.record(1);
         memoryMetric.record(w.getSizeInBytes() - winMemBeforeAdd);
 
-        // Compression related
+        // Compress early windows (if any)
         long l = uncompressedWins.firstKey();
+        while (latestTimestamp - l >= compressionTimeThreshold) {
 
-        while (uncompressedWins.containsKey(l) && latestTimestamp - l >= compressionTimeThreshold) {
+            if (uncompressedWins.containsKey(l)) {
+                // Produce results for stale windows
+                for (Entry<String, WoostTimeWindow<IN, OUT>> e : uncompressedWins.get(l).entrySet()) {
 
-            // Produce results for stale windows
-            for (WoostTimeWindow<IN, OUT> w : uncompressedWins.get(l).values()) {
-                if (!w.isCompressed()) {
-                    w.compress();
-                    compressionsMetric.record(1);
+                    // Move to compressed windows and update memory metric
+                    long winMemBeforeCompress = e.getValue().getSizeInBytes();
+                    e.getValue().compress();
+                    memoryMetric.record(e.getValue().getSizeInBytes() - winMemBeforeCompress);
+                    addWin(compressedWins, l, e.getKey(), e.getValue());
+
                 }
+
+                // All entries for given left boundary have been shifted, so OK to remove
+                uncompressedWins.remove(l);
             }
 
             l += WA;
@@ -174,18 +135,65 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         return result;
     }
 
+    private void produceResults(long ts, long latestStimulus,
+            TreeMap<Long, Map<String, WoostTimeWindow<IN, OUT>>> origMap,
+            TreeMap<Long, Map<String, WoostTimeWindow<IN, OUT>>> destMap, boolean decompress, List<OUT> result) {
+
+        if (origMap.containsKey(ts)) {
+            for (Entry<String, WoostTimeWindow<IN, OUT>> e : origMap.get(ts).entrySet()) {
+
+                // Decompress (if requested)
+                if (decompress) {
+                    long winMemBeforeDecompress = e.getValue().getSizeInBytes();
+                    e.getValue().decompress();
+                    memoryMetric.record(e.getValue().getSizeInBytes() - winMemBeforeDecompress);
+                }
+
+                e.getValue().setLatestStimulus(latestStimulus);
+                OUT outT = e.getValue().getAggregatedResult();
+                if (outT != null) {
+                    result.add(outT);
+                }
+
+                int winSizeBeforeSlide = e.getValue().getNumberOfTuples();
+                long winMemBeforeSlide = e.getValue().getSizeInBytes();
+
+                e.getValue().slideTo(ts + WA);
+
+                tuplesMetric.record(-(winSizeBeforeSlide - e.getValue().getNumberOfTuples()));
+                memoryMetric.record(-(winMemBeforeSlide - e.getValue().getSizeInBytes()));
+
+                if (!e.getValue().isEmpty()) {
+                    addWin(destMap, ts + WA, e.getKey(), e.getValue());
+                } else {
+                    windowsMetric.record(-1);
+                }
+            }
+            // All results produced, and non-empty windows shifted. Safe to delete
+            origMap.remove(ts);
+        }
+
+    }
+
     private WoostTimeWindow<IN, OUT> getWindow(long tL, String k) {
-        WoostTimeWindow<IN, OUT> result = compressedWins.getOrDefault(tL, Collections.emptyMap()).getOrDefault(k, null);
-        if (result != null) {
+        WoostTimeWindow<IN, OUT> result = null;
+        if (compressedWins.containsKey(tL) && compressedWins.get(tL).containsKey(k)) {
+            result = compressedWins.get(tL).get(k);
             long winMemBeforeDecompress = result.getSizeInBytes();
             result.decompress();
             memoryMetric.record(result.getSizeInBytes() - winMemBeforeDecompress);
-            decompressionMetric.record(1);
-            uncompressedWins.computeIfAbsent(tL, key -> new HashMap<>()).put(k, result);
+            addWin(uncompressedWins, tL, k, result);
             removeWinFromCompressed(tL, k);
+        } else if (uncompressedWins.containsKey(tL)) {
+            if (uncompressedWins.get(tL).containsKey(k)) {
+                result = uncompressedWins.get(tL).get(k);
+            } else {
+                result = aggregateWindow.woostFactory();
+                uncompressedWins.get(tL).put(k, result);
+            }
         } else {
-            result = uncompressedWins.computeIfAbsent(tL, k1 -> new HashMap<>())
-                    .computeIfAbsent(k, k2 -> {windowsMetric.record(1); return aggregateWindow.woostFactory();});
+            result = aggregateWindow.woostFactory();
+            addWin(uncompressedWins, tL, k, result);
         }
         return result;
     }
@@ -195,6 +203,16 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         if (compressedWins.get(tL).isEmpty()) {
             compressedWins.remove(tL);
         }
+    }
+
+    private void addWin(TreeMap<Long, Map<String, WoostTimeWindow<IN, OUT>>> map, long tL, String k,
+            WoostTimeWindow<IN, OUT> result) {
+        if (!map.containsKey(tL)) {
+            map.put(tL, new HashMap<>());
+        } else {
+            assert (!map.get(tL).containsKey(k));
+        }
+        map.get(tL).put(k, result);
     }
 
 }
