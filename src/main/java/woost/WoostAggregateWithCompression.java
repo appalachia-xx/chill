@@ -123,6 +123,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                     long winMemBeforeCompress = e.getValue().getSizeInBytes();
                     e.getValue().compress();
                     memoryMetric.record(e.getValue().getSizeInBytes() - winMemBeforeCompress);
+                    compressionsMetric.record(1);
                     addWin(compressedWins, l, e.getKey(), e.getValue(), false);
 
                 }
@@ -150,6 +151,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                     long winMemBeforeDecompress = e.getValue().getSizeInBytes();
                     e.getValue().decompress();
                     memoryMetric.record(e.getValue().getSizeInBytes() - winMemBeforeDecompress);
+                    decompressionMetric.record(1);
                 }
 
                 e.getValue().setLatestStimulus(latestStimulus);
@@ -185,6 +187,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
             long winMemBeforeDecompress = result.getSizeInBytes();
             result.decompress();
             memoryMetric.record(result.getSizeInBytes() - winMemBeforeDecompress);
+            decompressionMetric.record(1);
             addWin(uncompressedWins, tL, k, result, false);
             removeWinFromCompressed(tL, k);
         } else if (uncompressedWins.containsKey(tL)) {
