@@ -1,9 +1,11 @@
 package woost;
 
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.TreeMap;
+import java.util.Map.Entry;
 
 import common.metrics.Metric;
 import common.tuple.RichTuple;
@@ -13,10 +15,9 @@ import query.LiebreContext;
 
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
-    // public static volatile long latestStimulus;
-
     private WoostTimeWindow<IN, OUT> aggregateWindow;
-    private TreeMap<Long, HashMap<String, WoostTimeWindow<IN, OUT>>> windows;
+    private HashMap<String, WoostTimeWindow<IN, OUT>> windows;
+    private long earliestWinLeftBoundary = -1;
 
     private Metric windowsMetric;
     private Metric tuplesMetric;
@@ -36,7 +37,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             long windowSlide,
             WoostTimeWindow<IN, OUT> aggregateWindow) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
-        windows = new TreeMap<>();
+        windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
@@ -86,82 +87,90 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         long tL = getEarliestWinStartTS(latestTimestamp);
 
         // Managing of stale windows
-        boolean purgingNotDone = true;
-        while (purgingNotDone && windows.size() > 0) {
+        // boolean purgingNotDone = true;
+        while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
 
-            long l = windows.firstKey();
+            Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> iterator = windows.entrySet().iterator();
+            while (iterator.hasNext()) {
+                Entry<String, WoostTimeWindow<IN, OUT>> e = iterator.next();
 
-            if (l + WS <= latestTimestamp) {
+                // long l = windows.firstKey();
+
+                // if (l + WS <= latestTimestamp) {
 
                 // Produce results for stale windows
-                for (WoostTimeWindow<IN, OUT> w : windows.get(l).values()) {
+                // for (Entry<String, WoostTimeWindow<IN, OUT>> e : windows.entrySet()) {
 
-                    w.setLatestStimulus(t.getStimulus());
-                    OUT outT = w.getAggregatedResult();
-                    if (outT != null) {
-                        result.add(outT);
-                    }
+                e.getValue().setLatestStimulus(t.getStimulus());
+                OUT outT = e.getValue().getAggregatedResult();
+                if (outT != null) {
+                    result.add(outT);
                 }
+                // }
 
-                // Shift windows
-                if (!windows.containsKey(l + WA)) {
-                    windows.put(l + WA, new HashMap<>());
+                // // // Shift windows
+                // // if (!windows.containsKey(l + WA)) {
+                // // windows.put(l + WA, new HashMap<>());
+                // // }
+                // for (String s : windows.get(l).keySet()) {
+
+                int winSizeBeforeSlide = e.getValue().getNumberOfTuples();
+                long winMemBeforeSlide = e.getValue().getSizeInBytes();
+
+                e.getValue().slideTo(earliestWinLeftBoundary + WA);
+
+                int winSizeAfterSlide = e.getValue().getNumberOfTuples();
+                long winMemAfterSlide = e.getValue().getSizeInBytes();
+
+                tuplesMetric.record(-(winSizeBeforeSlide - winSizeAfterSlide));
+                memoryMetric.record(-(winMemBeforeSlide - winMemAfterSlide));
+
+                if (e.getValue().isEmpty()) {
+                    iterator.remove();
                 }
-                for (String s : windows.get(l).keySet()) {
-
-                    int winSizeBeforeSlide = windows.get(l).get(s).getNumberOfTuples();
-                    long winMemBeforeSlide = windows.get(l).get(s).getSizeInBytes();
-
-                    windows.get(l).get(s).slideTo(l + WA);
-
-                    int winSizeAfterSlide = windows.get(l).get(s).getNumberOfTuples();
-                    long winMemAfterSlide = windows.get(l).get(s).getSizeInBytes();
-
-                    tuplesMetric.record(-(winSizeBeforeSlide - winSizeAfterSlide));
-                    memoryMetric.record(-(winMemBeforeSlide - winMemAfterSlide));
-
-                    if (!windows.get(l).get(s).isEmpty()) {
-                        windows.get(l + WA).put(s, windows.get(l).get(s));
-                    } else {
-                        windowsMetric.record(-1);
-                    }
-                }
-
-                windows.remove(l);
-
-            } else {
-                purgingNotDone = false;
-                // Recording a 0 on purpose to force the logging of data
-                compressionsMetric.record(0);
-                decompressionMetric.record(0);
             }
+
+            // windows.remove(l);
+
+            // } else {
+            // purgingNotDone = false;
+            // // Recording a 0 on purpose to force the logging of data
+            // compressionsMetric.record(0);
+            // decompressionMetric.record(0);
+            // }
+
+            earliestWinLeftBoundary += WA;
         }
 
         String k = keyExtractor.getKey(t);
 
-        // Add contribution of this tuple
-        if (!windows.containsKey(tL)) {
-            windows.put(tL, new HashMap<>());
-        }
-        if (!windows.get(tL).containsKey(k)) {
-            windows.get(tL).put(k, aggregateWindow.woostFactory());
-            windows.get(tL).get(k).setKey(k);
-            windows.get(tL).get(k).setInstanceNumber(instance);
-            windows.get(tL).get(k).setParallelismDegree(parallelismDegree);
-            windows.get(tL).get(k).slideTo(tL);
+        // // Add contribution of this tuple
+        // if (!windows.containsKey(tL)) {
+        // windows.put(tL, new HashMap<>());
+        // }
+        if (!windows.containsKey(k)) {
+            windows.put(k, aggregateWindow.woostFactory());
+            windows.get(k).setKey(k);
+            windows.get(k).setInstanceNumber(instance);
+            windows.get(k).setParallelismDegree(parallelismDegree);
+            windows.get(k).slideTo(tL);
             windowsMetric.record(1);
         }
 
-        long winMemBeforeAdd = windows.get(tL).get(k).getSizeInBytes();
+        long winMemBeforeAdd = windows.get(k).getSizeInBytes();
 
-        windows.get(tL).get(k).add(t);
+        windows.get(k).add(t);
 
-        long winMemAfterAdd = windows.get(tL).get(k).getSizeInBytes();
+        long winMemAfterAdd = windows.get(k).getSizeInBytes();
 
         tuplesMetric.record(1);
         memoryMetric.record(winMemAfterAdd - winMemBeforeAdd);
 
         maxEventTimeMetric.record(t.getTimestamp());
+
+        if (windows.size() > 1) {
+            throw new RuntimeException("compressed win size > 1");
+        }
 
         return result;
     }
