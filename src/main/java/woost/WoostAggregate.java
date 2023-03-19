@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.TreeMap;
 import java.util.Map.Entry;
 
 import common.metrics.Metric;
@@ -76,8 +75,6 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
     public List<OUT> processTupleIn1(IN t) {
 
-        // latestStimulus = t.getStimulus();
-
         List<OUT> result = new LinkedList<OUT>();
 
         checkIncreasingTimestamps(t);
@@ -86,33 +83,17 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         long tL = getEarliestWinStartTS(latestTimestamp);
 
-        // Managing of stale windows
-        // boolean purgingNotDone = true;
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
 
             Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> iterator = windows.entrySet().iterator();
             while (iterator.hasNext()) {
                 Entry<String, WoostTimeWindow<IN, OUT>> e = iterator.next();
 
-                // long l = windows.firstKey();
-
-                // if (l + WS <= latestTimestamp) {
-
-                // Produce results for stale windows
-                // for (Entry<String, WoostTimeWindow<IN, OUT>> e : windows.entrySet()) {
-
                 e.getValue().setLatestStimulus(t.getStimulus());
                 OUT outT = e.getValue().getAggregatedResult();
                 if (outT != null) {
                     result.add(outT);
                 }
-                // }
-
-                // // // Shift windows
-                // // if (!windows.containsKey(l + WA)) {
-                // // windows.put(l + WA, new HashMap<>());
-                // // }
-                // for (String s : windows.get(l).keySet()) {
 
                 int winSizeBeforeSlide = e.getValue().getNumberOfTuples();
                 long winMemBeforeSlide = e.getValue().getSizeInBytes();
@@ -130,24 +111,11 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 }
             }
 
-            // windows.remove(l);
-
-            // } else {
-            // purgingNotDone = false;
-            // // Recording a 0 on purpose to force the logging of data
-            // compressionsMetric.record(0);
-            // decompressionMetric.record(0);
-            // }
-
             earliestWinLeftBoundary += WA;
         }
 
         String k = keyExtractor.getKey(t);
 
-        // // Add contribution of this tuple
-        // if (!windows.containsKey(tL)) {
-        // windows.put(tL, new HashMap<>());
-        // }
         if (!windows.containsKey(k)) {
             windows.put(k, aggregateWindow.woostFactory());
             windows.get(k).setKey(k);
@@ -168,9 +136,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         maxEventTimeMetric.record(t.getTimestamp());
 
-        if (windows.size() > 1) {
-            throw new RuntimeException("compressed win size > 1");
-        }
+        earliestWinLeftBoundary = tL;
 
         return result;
     }

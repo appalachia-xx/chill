@@ -41,7 +41,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         Util.sleep(IDLE_SLEEP);
         return null;
       }
-      if (r.nextDouble()<0.01) {
+      if (r.nextDouble()<0.05) {
         Util.sleep(1);
       }
       throughputMetric.record(1);
