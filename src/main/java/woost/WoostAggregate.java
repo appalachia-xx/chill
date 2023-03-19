@@ -26,6 +26,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric compressionsMetric;
     private Metric decompressionMetric;
 
+    private Metric maxEventTimeMetric;
+
     public WoostAggregate(
             String id,
             int instance,
@@ -45,6 +47,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         compressionsMetric = LiebreContext.userMetrics().newCountPerSecondMetric("compressions", "count");
         decompressionMetric = LiebreContext.userMetrics().newCountPerSecondMetric("decompressions", "count");
 
+        maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+
     }
 
     @Override
@@ -55,6 +59,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         memoryMetric.enable();
         compressionsMetric.enable();
         decompressionMetric.enable();
+        maxEventTimeMetric.enable();
     }
 
     @Override
@@ -65,6 +70,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         memoryMetric.disable();
         compressionsMetric.disable();
         decompressionMetric.disable();
+        maxEventTimeMetric.disable();
     }
 
     public List<OUT> processTupleIn1(IN t) {
@@ -154,6 +160,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         tuplesMetric.record(1);
         memoryMetric.record(winMemAfterAdd - winMemBeforeAdd);
+
+        maxEventTimeMetric.record(t.getTimestamp());
 
         return result;
     }

@@ -16,6 +16,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     int instanceNumber;
     int parallelismDegree;
     long tuplesSize;
+    long getLastAddedTs;
 
     // Compression related
     boolean isCompressed;
@@ -56,6 +57,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     public void add(TupleInput t) {
         tuples.add(t);
         tuplesSize += Integer.BYTES * 7 + Long.BYTES * 3 + Character.BYTES * t.getKey().length();
+        getLastAddedTs = t.getTimestamp();
     }
 
     @Override
@@ -124,6 +126,11 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
 	@Override
 	public void setLatestStimulus(long latestStimulus) {
 		this.latestStimulus = latestStimulus;
+	}
+
+	@Override
+	public long getLastAddedTs() {
+		return getLastAddedTs;
 	}
 
 }
