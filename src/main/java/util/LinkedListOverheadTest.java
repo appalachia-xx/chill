@@ -4,20 +4,24 @@ import java.util.LinkedList;
 public class LinkedListOverheadTest {
 
     public static void main(String[] args) {
-        int numElements = 1000000;
-
-        LinkedList<Object> list = new LinkedList<>();
-        for (int i = 0; i < numElements; i++) {
-            list.add(new Object());
-        }
+        
 
         long totalMemory = Runtime.getRuntime().totalMemory();
-        long freeMemory = Runtime.getRuntime().freeMemory();
-        long usedMemory = totalMemory - freeMemory;
-        long elementSize = usedMemory / numElements;
+        long freeMemoryBefore = Runtime.getRuntime().freeMemory();
+        
+        LinkedList<Object> list = new LinkedList<>();
+        for (int i = 0; i < 1000000; i++) {
+            list.add(null);
+        }
+
+        long freeMemoryAfter = Runtime.getRuntime().freeMemory();
+        long usedMemory = freeMemoryBefore - freeMemoryAfter;
+        System.out.println("freeMemory: " + usedMemory);
+
+        long elementSize = usedMemory / 1000000;
 
         System.out.println("Total memory usage: " + usedMemory);
-        System.out.println("Number of elements: " + numElements);
+        System.out.println("Number of elements: " + usedMemory);
         System.out.println("Element size: " + elementSize);
     }
 }
