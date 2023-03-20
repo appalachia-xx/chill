@@ -34,6 +34,7 @@ public class QueryCountConsecutiveStops {
         options.addOption("l", "experimentLength", true, "Length of the experiment in milliseconds");
         options.addOption("wa", "windowAdvance", true, "Aggregate's window advance");
         options.addOption("ws", "windowSize", true, "Aggregate's window size");
+        options.addOption("o", "outputFile", true, "File to output tuples");
 
         // long heapSize = Runtime.getRuntime().totalMemory();
         // System.out.println("Heap Size = " + heapSize);
@@ -47,6 +48,8 @@ public class QueryCountConsecutiveStops {
         long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
         long wa = Long.parseLong(cmd.getOptionValue("wa"));
         long ws = Long.parseLong(cmd.getOptionValue("ws"));
+        String outPath = cmd.getOptionValue("o", "");
+        boolean writeOut = outPath.equals("") ? false : true;
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
@@ -58,7 +61,7 @@ public class QueryCountConsecutiveStops {
 
         if (compressionEnabled) {
             agg = q.addOperator(new WoostAggregateWithCompression<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
-                    new WindowCountStops(),compressionThreshold));
+                    new WindowCountStops(), compressionThreshold));
         } else {
             agg = q.addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
                     new WindowCountStops()));
@@ -70,7 +73,7 @@ public class QueryCountConsecutiveStops {
             public void accept(TupleCarStops arg0) {
             }
 
-        }));
+        }, writeOut, outPath));
 
         q.connect(s, agg).connect(agg, o1);
 
