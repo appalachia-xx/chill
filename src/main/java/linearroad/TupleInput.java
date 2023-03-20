@@ -1,13 +1,17 @@
 package linearroad;
 
-
+import java.io.Serializable;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
 import common.tuple.BaseRichTuple;
+import common.tuple.RichTuple;
 
-public class TupleInput extends BaseRichTuple{
+public class TupleInput implements RichTuple, Serializable {
 
+  private long timestamp;
+  private long stimulus;
+  private String key;
   public static final Pattern DELIMITER_PATTERN = Pattern.compile(",");
   private int type;
   private long vid;
@@ -17,6 +21,9 @@ public class TupleInput extends BaseRichTuple{
   private int dir;
   private int seg;
   private int pos;
+
+  public TupleInput() {
+  }
 
   public static TupleInput fromReading(String reading) {
     try {
@@ -30,19 +37,27 @@ public class TupleInput extends BaseRichTuple{
 
   protected TupleInput(String[] readings) {
     this(Integer
-            .valueOf(readings[0]), Long.valueOf(readings[1]),
+        .valueOf(readings[0]), Long.valueOf(readings[1]),
         Integer.valueOf(readings[2]), Integer
-            .valueOf(readings[3]), Integer
-            .valueOf(readings[4]), Integer
-            .valueOf(readings[5]), Integer
-            .valueOf(readings[6]), Integer
-            .valueOf(readings[7]), Integer
-            .valueOf(readings[8]), System.currentTimeMillis());
+            .valueOf(readings[3]),
+        Integer
+            .valueOf(readings[4]),
+        Integer
+            .valueOf(readings[5]),
+        Integer
+            .valueOf(readings[6]),
+        Integer
+            .valueOf(readings[7]),
+        Integer
+            .valueOf(readings[8]),
+        System.currentTimeMillis());
   }
 
   protected TupleInput(int type, long time, int vid, int speed,
       int xway, int lane, int dir, int seg, int pos, long stimulus) {
-        super(stimulus,time,xway+"-"+vid);
+    this.stimulus = stimulus;
+    this.timestamp = time;
+    this.key = xway + "-" + vid;
     this.type = type;
     this.vid = vid;
     this.speed = speed;
@@ -149,4 +164,17 @@ public class TupleInput extends BaseRichTuple{
     return type + "," + getTimestamp() + "," + vid + "," + speed + ","
         + xway + "," + lane + "," + dir + "," + seg + "," + pos;
   }
+
+  public long getTimestamp() {
+    return this.timestamp;
+  }
+
+  public java.lang.String getKey() {
+    return this.key;
+  }
+
+  public long getStimulus() {
+    return this.stimulus;
+  }
+
 }

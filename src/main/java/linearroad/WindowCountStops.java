@@ -1,5 +1,6 @@
 package linearroad;
 
+import java.io.Serializable;
 import java.util.LinkedList;
 import java.util.Queue;
 
@@ -8,7 +9,7 @@ import component.operator.in1.aggregate.TimeWindowAddSlide;
 import woost.WoostAggregate;
 import woost.WoostTimeWindow;
 
-public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarStops> {
+public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarStops>, Serializable {
 
     Queue<TupleInput> tuples;
     long currentWinLeftBoundary;
@@ -19,10 +20,10 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     long getLastAddedTs;
 
     // Compression related
-    boolean isCompressed;
+    transient boolean isCompressed;
 
     // Latency related
-    long latestStimulus;
+    transient long latestStimulus;
 
     public WindowCountStops() {
         tuples = new LinkedList<>();
@@ -134,5 +135,15 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
 	public long getLastAddedTs() {
 		return getLastAddedTs;
 	}
+
+    @Override
+    public String toString() {
+        return "WindowCountStops [tuples=" + tuples + ", currentWinLeftBoundary=" + currentWinLeftBoundary + ", key="
+                + key + ", instanceNumber=" + instanceNumber + ", parallelismDegree=" + parallelismDegree
+                + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs + ", isCompressed=" + isCompressed
+                + ", latestStimulus=" + latestStimulus + "]";
+    }
+
+    
 
 }
