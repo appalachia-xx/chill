@@ -10,17 +10,25 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.Map.Entry;
 
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import org.xerial.snappy.Snappy;
+
 import common.metrics.Metric;
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
 import query.LiebreContext;
 
+@SuppressWarnings("unchecked")
 public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private Map<String, WoostTimeWindow<IN, OUT>> uncompressedWins;
-    private Map<String, WoostTimeWindow<IN, OUT>> compressedWins;
+    private Map<String, byte[]> compressedWins;
     private long earliestWinLeftBoundary = -1;
 
     private Metric windowsMetric;
@@ -35,6 +43,10 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
     private TreeMap<Long, Set<String>> tsKeys;
     private HashMap<String, Long> keyLatestTs;
+
+    // Used for compression
+    private ByteArrayOutputStream baos;
+    private ObjectOutputStream oos;
 
     public WoostAggregateWithCompression(
             String id,
@@ -103,32 +115,39 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL) {
 
             // Produce results for compressed (if any)
-            Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> iterator = compressedWins.entrySet().iterator();
-            while (iterator.hasNext()) {
-                Entry<String, WoostTimeWindow<IN, OUT>> e = iterator.next();
+            Iterator<Entry<String, byte[]>> i1 = compressedWins.entrySet().iterator();
+            while (i1.hasNext()) {
+                Entry<String, byte[]> e = i1.next();
 
-                long winMemBeforeDecompress = e.getValue().getSizeInBytes();
+                memoryMetric.record(-e.getValue().length);
 
                 // Decompress
-                e.getValue().decompress();
+                WoostTimeWindow<IN, OUT> w = null;
+                try {
+                    w = (WoostTimeWindow<IN, OUT>) new ObjectInputStream(
+                            new ByteArrayInputStream(Snappy.uncompress(e.getValue()))).readObject();
+                } catch (ClassNotFoundException | IOException e1) {
+                    e1.printStackTrace();
+                }
+
                 decompressionMetric.record(1);
 
                 // Get output
-                e.getValue().setLatestStimulus(t.getStimulus());
-                OUT outT = e.getValue().getAggregatedResult();
+                w.setLatestStimulus(t.getStimulus());
+                OUT outT = w.getAggregatedResult();
                 if (outT != null) {
                     result.add(outT);
                 }
 
-                int tuplesBeforeSlide = e.getValue().getNumberOfTuples();
+                tuplesMetric.record(-w.getNumberOfTuples());
 
                 // Slide
-                e.getValue().slideTo(earliestWinLeftBoundary + WA);
+                w.slideTo(earliestWinLeftBoundary + WA);
 
-                tuplesMetric.record(e.getValue().getNumberOfTuples() - tuplesBeforeSlide);
+                tuplesMetric.record(w.getNumberOfTuples());
 
                 // Remove or compress again
-                if (e.getValue().isEmpty()) {
+                if (w.isEmpty()) {
 
                     tsKeys.get(keyLatestTs.get(e.getKey())).remove(e.getKey());
                     if (tsKeys.get(keyLatestTs.get(e.getKey())).isEmpty()) {
@@ -136,23 +155,31 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                     }
                     keyLatestTs.remove(e.getKey());
 
-                    memoryMetric.record(-winMemBeforeDecompress);
-
-                    iterator.remove();
+                    i1.remove();
                 } else {
-                    e.getValue().compress();
-                    memoryMetric.record(e.getValue().getSizeInBytes() - winMemBeforeDecompress);
+
+                    try {
+                        baos = new ByteArrayOutputStream();
+                        oos = new ObjectOutputStream(baos);
+                        oos.writeObject(w);
+                        oos.close();
+                        e.setValue(Snappy.compress(baos.toByteArray()));
+                    } catch (IOException exception) {
+                        exception.printStackTrace();
+                    }
+
+                    memoryMetric.record(e.getValue().length);
                     compressionsMetric.record(1);
                 }
 
             }
 
             // Produce results for uncompressed (if any)
-            iterator = uncompressedWins.entrySet().iterator();
-            while (iterator.hasNext()) {
-                Entry<String, WoostTimeWindow<IN, OUT>> e = iterator.next();
+            Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> i2 = uncompressedWins.entrySet().iterator();
+            while (i2.hasNext()) {
+                Entry<String, WoostTimeWindow<IN, OUT>> e = i2.next();
 
-                long winMemBefore = e.getValue().getSizeInBytes();
+                memoryMetric.record(-e.getValue().getSizeInBytes());
 
                 // Get output
                 e.getValue().setLatestStimulus(t.getStimulus());
@@ -161,12 +188,12 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                     result.add(outT);
                 }
 
-                int tuplesBeforeSlide = e.getValue().getNumberOfTuples();
+                tuplesMetric.record(-e.getValue().getNumberOfTuples());
 
                 // Slide
                 e.getValue().slideTo(earliestWinLeftBoundary + WA);
 
-                tuplesMetric.record(e.getValue().getNumberOfTuples() - tuplesBeforeSlide);
+                tuplesMetric.record(e.getValue().getNumberOfTuples());
 
                 // Remove or compress again
                 if (e.getValue().isEmpty()) {
@@ -177,9 +204,9 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                     }
                     keyLatestTs.remove(e.getKey());
 
-                    memoryMetric.record(-winMemBefore);
-
-                    iterator.remove();
+                    i1.remove();
+                } else {
+                    memoryMetric.record(e.getValue().getSizeInBytes());
                 }
 
             }
@@ -218,13 +245,26 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
                 for (String wK : entry.getValue()) {
                     // Move to compressed windows and update memory metric
-                    long winMemBeforeCompress = uncompressedWins.get(wK).getSizeInBytes();
-                    uncompressedWins.get(wK).compress();
-                    memoryMetric.record(uncompressedWins.get(wK).getSizeInBytes() - winMemBeforeCompress);
-                    compressionsMetric.record(1);
+                    memoryMetric.record(-uncompressedWins.get(wK).getSizeInBytes());
 
-                    assert (!compressedWins.containsKey(wK));
-                    compressedWins.put(wK, uncompressedWins.get(wK));
+                    try {
+                        baos = new ByteArrayOutputStream();
+                        oos = new ObjectOutputStream(baos);
+                        oos.writeObject(w);
+                        oos.close();
+                        assert (!compressedWins.containsKey(wK));
+                        compressedWins.put(wK, Snappy.compress(baos.toByteArray()));
+                        memoryMetric.record(compressedWins.get(wK).length);
+                    } catch (IOException exception) {
+                        exception.printStackTrace();
+                    }
+                    
+                    // e.setValue(Snappy.compress(baos.toByteArray()));
+
+                    // uncompressedWins.get(wK).compress();
+                    // memoryMetric.record(uncompressedWins.get(wK).getSizeInBytes() -
+                    // winMemBeforeCompress);
+                    compressionsMetric.record(1);
 
                     // Remove from keyLatestTs, because now they are compressed
                     keyLatestTs.remove(wK);
@@ -246,10 +286,20 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
     private WoostTimeWindow<IN, OUT> getWindow(long tL, String k) {
         WoostTimeWindow<IN, OUT> result = null;
         if (compressedWins.containsKey(k)) {
-            result = compressedWins.get(k);
-            long winMemBeforeDecompress = result.getSizeInBytes();
-            result.decompress();
-            memoryMetric.record(result.getSizeInBytes() - winMemBeforeDecompress);
+            // Decompress
+
+            memoryMetric.record(-compressedWins.get(k).length);
+
+            try {
+                result = (WoostTimeWindow<IN, OUT>) new ObjectInputStream(
+                        new ByteArrayInputStream(Snappy.uncompress(compressedWins.get(k)))).readObject();
+            } catch (ClassNotFoundException | IOException e1) {
+                e1.printStackTrace();
+            }
+
+            // long winMemBeforeDecompress = result.getSizeInBytes();
+            // result.decompress();
+            memoryMetric.record(result.getSizeInBytes());
             decompressionMetric.record(1);
             assert (!uncompressedWins.containsKey(k));
             uncompressedWins.put(k, result);
