@@ -41,6 +41,12 @@
     <artifactId>snappy-java</artifactId>
     <version>1.1.8.4</version>
 </dependency>
+<dependency>
+    <groupId>com.github.jbellis</groupId>
+    <artifactId>jamm</artifactId>
+    <version>0.3.0</version>
+</dependency>
+
 
 
   </dependencies>

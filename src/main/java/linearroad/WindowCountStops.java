@@ -8,14 +8,18 @@ import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
 import woost.WoostAggregate;
 import woost.WoostTimeWindow;
-
+/**
+ * TODO Please notice: the right way would be to define serialyzers, not put
+ * transient here, otherwise the tuple might not be usable in other
+ * applications.
+ */
 public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarStops>, Serializable {
 
     Queue<TupleInput> tuples;
     long currentWinLeftBoundary;
     String key;
-    int instanceNumber;
-    int parallelismDegree;
+    transient int instanceNumber;
+    transient int parallelismDegree;
     long tuplesSize;
     long getLastAddedTs;
 
@@ -50,7 +54,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         while (!tuples.isEmpty() && tuples.peek().getTimestamp() < ts) {
             TupleInput t = tuples.poll();
             // 20 has been estimated using LinedListOverheadTest
-            tuplesSize -= Integer.BYTES * 7 + Long.BYTES * 3 + Character.BYTES * t.getKey().length() + 20;
+            tuplesSize -= t.getSize();
         }
         currentWinLeftBoundary = ts;
     }
@@ -59,7 +63,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     public void add(TupleInput t) {
         tuples.add(t);
         // 20 has been estimated using LinedListOverheadTest
-        tuplesSize += Integer.BYTES * 7 + Long.BYTES * 3 + Character.BYTES * t.getKey().length() + 20;
+        tuplesSize += t.getSize();
         getLastAddedTs = t.getTimestamp();
     }
 
@@ -100,7 +104,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
 
     @Override
     public long getSizeInBytes() {
-        return tuplesSize + Integer.BYTES * 3 + Long.BYTES * 2 + Character.BYTES * key.length();
+        return tuplesSize + 144;
     }
 
     @Override

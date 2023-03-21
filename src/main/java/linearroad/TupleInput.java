@@ -4,23 +4,31 @@ import java.io.Serializable;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-import common.tuple.BaseRichTuple;
 import common.tuple.RichTuple;
 
+/**
+ * TODO Please notice: the right way would be to define serialyzers, not put
+ * transient here, otherwise the tuple might not be usable in other
+ * applications.
+ */
 public class TupleInput implements RichTuple, Serializable {
 
-  private long timestamp;
-  private long stimulus;
-  private String key;
-  public static final Pattern DELIMITER_PATTERN = Pattern.compile(",");
-  private int type;
-  private long vid;
+  private transient long timestamp;
+  private transient long stimulus;
+  private transient String key;
+  public static final transient Pattern DELIMITER_PATTERN = Pattern.compile(",");
+  private transient int type;
+  private transient long vid;
   private int speed;
-  private int xway;
-  private int lane;
-  private int dir;
-  private int seg;
-  private int pos;
+  private transient int xway;
+  private transient int lane;
+  private transient int dir;
+  private transient int seg;
+  private transient int pos;
+
+  public long getSize() {
+    return 144;
+  }
 
   public TupleInput() {
   }
