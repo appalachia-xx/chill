@@ -143,11 +143,14 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                 // Remove or compress again
                 if (wToDecompress.isEmpty()) {
 
-                    tsKeys.get(keyLatestTs.get(e.getKey())).remove(e.getKey());
-                    if (tsKeys.get(keyLatestTs.get(e.getKey())).isEmpty()) {
-                        tsKeys.remove(keyLatestTs.get(e.getKey()));
-                    }
-                    keyLatestTs.remove(e.getKey());
+                    // Remove this part because in principle the cleaning is done when the window is
+                    // compressed
+
+                    // tsKeys.get(keyLatestTs.get(e.getKey())).remove(e.getKey());
+                    // if (tsKeys.get(keyLatestTs.get(e.getKey())).isEmpty()) {
+                    // tsKeys.remove(keyLatestTs.get(e.getKey()));
+                    // }
+                    // keyLatestTs.remove(e.getKey());
 
                     i1.remove();
                 } else {

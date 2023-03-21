@@ -13,7 +13,7 @@ import common.tuple.RichTuple;
  */
 public class TupleInput implements RichTuple, Serializable {
 
-  private transient long timestamp;
+  private long timestamp;
   private transient long stimulus;
   private transient String key;
   public static final transient Pattern DELIMITER_PATTERN = Pattern.compile(",");
