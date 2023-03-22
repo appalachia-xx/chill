@@ -44,8 +44,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         // I am always creating the metrics, even if not used, so that each experiment
         // produces the same files
-        compressionsMetric = LiebreContext.userMetrics().newCountPerSecondMetric("compressions", "count");
-        decompressionMetric = LiebreContext.userMetrics().newCountPerSecondMetric("decompressions", "count");
+        compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("compressions", "count");
+        decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("decompressions", "count");
 
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
 

@@ -65,8 +65,8 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
-        compressionsMetric = LiebreContext.userMetrics().newCountPerSecondMetric("compressions", "count");
-        decompressionMetric = LiebreContext.userMetrics().newCountPerSecondMetric("decompressions", "count");
+        compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("compressions", "count");
+        decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("decompressions", "count");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
 
         tsKeys = new TreeMap<>();
