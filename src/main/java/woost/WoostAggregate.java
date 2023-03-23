@@ -12,6 +12,7 @@ import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
 import query.LiebreContext;
 
+@SuppressWarnings("unchecked")
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
@@ -44,8 +45,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         // I am always creating the metrics, even if not used, so that each experiment
         // produces the same files
-        compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("compressions", "count");
-        decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("decompressions", "count");
+        compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("comp", "count");
+        decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("dec", "count");
 
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
 
@@ -73,7 +74,22 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         maxEventTimeMetric.disable();
     }
 
+    // Iterators, entries and wins
+    Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> i1;
+    Entry<String, WoostTimeWindow<IN, OUT>> e1;
+    WoostTimeWindow<IN, OUT> wToAdd;
+
+    // Statistics
+    long memoryChange;
+    long tuplesChange;
+    long windowsChange;
+
     public List<OUT> processTupleIn1(IN t) {
+        
+        // Prepare statistics vars
+        memoryChange = 0;
+        tuplesChange = 0;
+        windowsChange = 0;
 
         List<OUT> result = new LinkedList<OUT>();
 
@@ -85,29 +101,27 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
 
-            Iterator<Entry<String, WoostTimeWindow<IN, OUT>>> iterator = windows.entrySet().iterator();
-            while (iterator.hasNext()) {
-                Entry<String, WoostTimeWindow<IN, OUT>> e = iterator.next();
+            i1 = windows.entrySet().iterator();
+            while (i1.hasNext()) {
+                e1 = i1.next();
 
-                e.getValue().setLatestStimulus(t.getStimulus());
-                OUT outT = e.getValue().getAggregatedResult();
+                e1.getValue().setLatestStimulus(t.getStimulus());
+                OUT outT = e1.getValue().getAggregatedResult();
                 if (outT != null) {
                     result.add(outT);
                 }
 
-                int winSizeBeforeSlide = e.getValue().getNumberOfTuples();
-                long winMemBeforeSlide = e.getValue().getSizeInBytes();
+                tuplesChange -= e1.getValue().getNumberOfTuples();
+                memoryChange -= e1.getValue().getSizeInBytes();
 
-                e.getValue().slideTo(earliestWinLeftBoundary + WA);
+                e1.getValue().slideTo(earliestWinLeftBoundary + WA);
 
-                int winSizeAfterSlide = e.getValue().getNumberOfTuples();
-                long winMemAfterSlide = e.getValue().getSizeInBytes();
+                tuplesChange += e1.getValue().getNumberOfTuples();
+                memoryChange += e1.getValue().getSizeInBytes();
 
-                tuplesMetric.record(-(winSizeBeforeSlide - winSizeAfterSlide));
-                memoryMetric.record(-(winMemBeforeSlide - winMemAfterSlide));
-
-                if (e.getValue().isEmpty()) {
-                    iterator.remove();
+                if (e1.getValue().isEmpty()) {
+                    i1.remove();
+                    windowsChange--;
                 }
             }
 
@@ -117,26 +131,30 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         String k = keyExtractor.getKey(t);
 
         if (!windows.containsKey(k)) {
-            windows.put(k, aggregateWindow.woostFactory());
-            windows.get(k).setKey(k);
-            windows.get(k).setInstanceNumber(instance);
-            windows.get(k).setParallelismDegree(parallelismDegree);
-            windows.get(k).slideTo(tL);
-            windowsMetric.record(1);
+            wToAdd = aggregateWindow.woostFactory();
+            wToAdd.setKey(k);
+            wToAdd.setInstanceNumber(instance);
+            wToAdd.setParallelismDegree(parallelismDegree);
+            wToAdd.slideTo(tL);
+            windows.put(k, wToAdd);
+            windowsChange++;
         }
 
-        long winMemBeforeAdd = windows.get(k).getSizeInBytes();
+        memoryChange -= windows.get(k).getSizeInBytes();
 
         windows.get(k).add(t);
 
-        long winMemAfterAdd = windows.get(k).getSizeInBytes();
-
-        tuplesMetric.record(1);
-        memoryMetric.record(winMemAfterAdd - winMemBeforeAdd);
-
-        maxEventTimeMetric.record(t.getTimestamp());
-
+        memoryChange += windows.get(k).getSizeInBytes();
+        tuplesChange++;
+        
         earliestWinLeftBoundary = tL;
+
+        // Update metrics
+        maxEventTimeMetric.record(t.getTimestamp());
+        memoryMetric.record(memoryChange);
+        tuplesMetric.record(tuplesChange);
+        maxEventTimeMetric.record(t.getTimestamp());
+        windowsMetric.record(windowsChange);
 
         return result;
     }

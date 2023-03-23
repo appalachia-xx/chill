@@ -1,6 +1,7 @@
 package linearroad;
 
 import java.io.File;
+import java.io.IOException;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -23,7 +24,7 @@ import woost.WoostAggregateWithCompression;
 
 public class QueryCountConsecutiveStops {
 
-    public static void main(String[] args) throws ParseException {
+    public static void main(String[] args) throws ParseException, IOException {
 
         Options options = new Options();
         options.addOption("i", "inputFile", true, "Input file path");

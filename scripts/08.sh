@@ -1,0 +1,5 @@
+mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="-s /home/vincenzo/woost/data/output/nocompression/ -i /home/vincenzo/woost/data/input/input.txt -l 600000 -wa 60 -ws 10800 -o /home/vincenzo/woost/data/output/nocompression/out.txt"
+mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="-s /home/vincenzo/woost/data/output/fakecompression_1200/ -i /home/vincenzo/woost/data/input/input.txt -l 600000 -wa 60 -ws 10800 -c true -d 1200 -o /home/vincenzo/woost/data/output/fakecompression_1200/out.txt"
+mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="-s /home/vincenzo/woost/data/output/fakecompression_600/ -i /home/vincenzo/woost/data/input/input.txt -l 600000 -wa 60 -ws 10800 -c true -d 600 -o /home/vincenzo/woost/data/output/fakecompression_600/out.txt"
+mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="-s /home/vincenzo/woost/data/output/fakecompression_0/ -i /home/vincenzo/woost/data/input/input.txt -l 600000 -wa 60 -ws 10800 -c true -d 0 -o /home/vincenzo/woost/data/output/fakecompression_0/out.txt"
+
