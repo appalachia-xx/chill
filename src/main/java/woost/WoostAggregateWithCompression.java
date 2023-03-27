@@ -255,6 +255,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
                 for (String wK : compressionE.getValue()) {
                     
                     wToCompress = uncompressedWins.get(wK);
+                    uncompressedWins.remove(wK); // Added while writing pseudocode, check if correct!
                     // Move to compressed windows and update memory metric
                     memoryChange -= wToCompress.getSizeInBytes();
 

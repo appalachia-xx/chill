@@ -15,6 +15,10 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
+enum InjectorType {
+    FIXEDRATE, REALRATE;
+}
+
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
     private static final Logger LOGGER = LogManager.getLogger();
@@ -26,27 +30,55 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private Metric throughputMetric;
 
     private Random r;
+    private InjectorType type;
+    private long firstInvocationTs = -1;
+    private long firstTupleTs = -1;
 
-    public SourceReadFromFile(String path) {
+    public SourceReadFromFile(String path, InjectorType type) {
         Validate.notBlank(path, "path");
         this.path = path;
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
         r = new Random();
+        this.type = type;
     }
 
     @Override
     public TupleInput get() {
-      if (done) {
-        LOGGER.debug("Finished processing input. Sleeping...");
-        Util.sleep(IDLE_SLEEP);
-        return null;
-      }
-      if (r.nextDouble()<0.05) {
-        Util.sleep(1);
-      }
-      throughputMetric.record(1);
-      String t = readNextLine();
-      return t == null ? null : TupleInput.fromReading(t);
+        if (done) {
+            LOGGER.debug("Finished processing input. Sleeping...");
+            Util.sleep(IDLE_SLEEP);
+            return null;
+        }
+        String t = readNextLine();
+        TupleInput result = TupleInput.fromReading(t);
+
+        if (result == null) {
+            return null;
+        }
+
+        if (firstInvocationTs == -1) {
+            firstInvocationTs = System.currentTimeMillis();
+        }
+        if (firstTupleTs == -1) {
+            firstTupleTs = result.getTimestamp();
+        }
+
+        switch (type) {
+            case FIXEDRATE:
+                if (r.nextDouble() < 0.05) {
+                    Util.sleep(1);
+                }
+                break;
+            case REALRATE:
+                while ((System.currentTimeMillis() - firstInvocationTs) < (result.getTimestamp()-firstTupleTs)*1000) {
+                }
+                break;
+            default:
+                break;
+        }
+        throughputMetric.record(1);
+
+        return result;
     }
 
     private String readNextLine() {
