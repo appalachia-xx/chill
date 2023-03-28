@@ -18,6 +18,7 @@ import java.io.ObjectOutputStream;
 import org.xerial.snappy.Snappy;
 
 import common.metrics.Metric;
+import common.metrics.TimeMetric;
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
@@ -38,6 +39,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
     private long compressionTimeThreshold;
     private Metric compressionsMetric;
     private Metric decompressionMetric;
+    private TimeMetric compressionRatio;
 
     private Metric maxEventTimeMetric;
 
@@ -66,6 +68,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("comp", "count");
+        compressionRatio = LiebreContext.userMetrics().newAverageTimeMetric("ratio", "percent");
         decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("dec", "count");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
 
@@ -85,6 +88,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         compressionsMetric.enable();
         decompressionMetric.enable();
         maxEventTimeMetric.enable();
+        compressionRatio.enable();
     }
 
     @Override
@@ -96,6 +100,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         compressionsMetric.disable();
         decompressionMetric.disable();
         maxEventTimeMetric.disable();
+        compressionRatio.disable();
     }
 
     // Iterators and entries used by the processTupleIn1 function
@@ -220,7 +225,8 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
             }
 
-            // At this point, all windows at earliestWinLeftBoundary are done, so we can update tsKeys
+            // At this point, all windows at earliestWinLeftBoundary are done, so we can
+            // update tsKeys
             tsKeys.remove(earliestWinLeftBoundary);
 
             earliestWinLeftBoundary += tL;
@@ -253,7 +259,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
             if (latestTimestamp - compressionE.getKey() >= compressionTimeThreshold) {
 
                 for (String wK : compressionE.getValue()) {
-                    
+
                     wToCompress = uncompressedWins.get(wK);
                     uncompressedWins.remove(wK); // Added while writing pseudocode, check if correct!
                     // Move to compressed windows and update memory metric
@@ -292,6 +298,8 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
         compressionsMetric.record(compressions);
         maxEventTimeMetric.record(t.getTimestamp());
         windowsMetric.record(windowsChange);
+        compressionRatio.record((long) (((double) uncompressedWins.size() * 100)
+                / ((double) compressedWins.size() + (double) uncompressedWins.size())));
 
         return result;
     }

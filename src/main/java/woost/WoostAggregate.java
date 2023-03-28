@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Map.Entry;
 
 import common.metrics.Metric;
+import common.metrics.TimeMetric;
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
@@ -26,6 +27,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     // compression related
     private Metric compressionsMetric;
     private Metric decompressionMetric;
+    private TimeMetric compressionRatio;
 
     private Metric maxEventTimeMetric;
 
@@ -47,6 +49,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         // produces the same files
         compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("comp", "count");
         decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("dec", "count");
+        compressionRatio = LiebreContext.userMetrics().newAverageTimeMetric("ratio", "percent");
 
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
 
@@ -61,6 +64,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         compressionsMetric.enable();
         decompressionMetric.enable();
         maxEventTimeMetric.enable();
+        compressionRatio.enable();
     }
 
     @Override
@@ -72,6 +76,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         compressionsMetric.disable();
         decompressionMetric.disable();
         maxEventTimeMetric.disable();
+        compressionRatio.disable();
     }
 
     // Iterators, entries and wins
@@ -155,6 +160,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesMetric.record(tuplesChange);
         maxEventTimeMetric.record(t.getTimestamp());
         windowsMetric.record(windowsChange);
+        compressionRatio.record(100);
 
         return result;
     }
