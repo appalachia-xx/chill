@@ -37,6 +37,7 @@ public class QueryCountConsecutiveStops {
         options.addOption("ws", "windowSize", true, "Aggregate's window size");
         options.addOption("o", "outputFile", true, "File to output tuples");
         options.addOption("t", "injectorType", true, "Type of injector");
+        options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
 
         // long heapSize = Runtime.getRuntime().totalMemory();
         // System.out.println("Heap Size = " + heapSize);
@@ -53,12 +54,13 @@ public class QueryCountConsecutiveStops {
         String outPath = cmd.getOptionValue("o", "");
         boolean writeOut = outPath.equals("") ? false : true;
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
+        long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
 
-        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type));
+        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
 
         Operator<TupleInput, TupleCarStops> agg = null;
 

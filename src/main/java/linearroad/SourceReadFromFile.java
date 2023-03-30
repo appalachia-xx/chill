@@ -33,13 +33,16 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private InjectorType type;
     private long firstInvocationTs = -1;
     private long firstTupleTs = -1;
+    private long lastSendNano = 0;
+    private long nanoSleep;
 
-    public SourceReadFromFile(String path, InjectorType type) {
+    public SourceReadFromFile(String path, InjectorType type, long nanoSleep) {
         Validate.notBlank(path, "path");
         this.path = path;
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
         r = new Random();
         this.type = type;
+        this.nanoSleep = nanoSleep;
     }
 
     @Override
@@ -65,9 +68,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
         switch (type) {
             case FIXEDRATE:
-                if (r.nextDouble() < 0.05) {
-                    Util.sleep(1);
+                while (System.nanoTime() - lastSendNano < nanoSleep) {
                 }
+                lastSendNano = System.nanoTime();
                 break;
             case REALRATE:
                 while ((System.currentTimeMillis() - firstInvocationTs) < (result.getTimestamp()-firstTupleTs)*1000) {
