@@ -10,7 +10,7 @@ ws_list=(10800)
 duration_list=(600000)
 d_list=("inf" 1200 600 60 15 0)
 repetition_list=(0)
-rate_list=(200000 100000 50000)
+rate_list=(200000 100000 50000 40000 25000)
 
 # Iterate over all combinations of values
 for wa in "${wa_list[@]}"; do
@@ -21,7 +21,7 @@ for wa in "${wa_list[@]}"; do
                     
                     
                     # Define id variable with concatenation of values
-                    id1="${wa}_${ws}_${duration}_${repetition}_${rate}"
+                    id1="${wa}/${ws}/${duration}/${repetition}/${rate}"
                     
                     # Create folder with id in base folder
                     mkdir -p "${base_folder}/${id1}"
@@ -31,11 +31,11 @@ for wa in "${wa_list[@]}"; do
                         mkdir -p "${base_folder}/${id1}/${d}"
                         
                         if [[ "$d" == "inf" ]]; then
-                            echo "Starting experiment for ${id} (no compression)"
+                            echo "Starting experiment for ${id1} (no compression)"
                             args="-s ${base_folder}/${id1}/${d} -i ${input_file} -l ${duration} -wa ${wa} -ws ${ws} -t FIXEDRATE -n ${rate}"
                         else
-                            echo "Starting experiment for ${id} (compression)"
-                            args="-s ${base_folder}/${id1}/${d} -i ${input_file} -l ${duration} -wa ${wa} -ws ${ws} -t FIXEDRATE -n ${rate} -d ${d}"
+                            echo "Starting experiment for ${id1} (compression)"
+                            args="-s ${base_folder}/${id1}/${d} -i ${input_file} -l ${duration} -wa ${wa} -ws ${ws} -t FIXEDRATE -n ${rate} -c true -d ${d}"
                         fi
                         mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}"
                     done
