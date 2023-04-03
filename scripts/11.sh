@@ -9,7 +9,7 @@ wa_list=(60)
 ws_list=(10800)
 duration_list=(600000)
 d_list=("inf" 1200 600 60 15 0)
-repetition_list=(0)
+repetition_list=(1 2)
 rate_list=(200000 100000 50000 40000 25000)
 
 # Iterate over all combinations of values
