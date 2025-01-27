@@ -8,7 +8,7 @@ def plot_metrics_by_rate_bar(base_folder, colors, wa_values, ws_values, injectio
     Reads CSV files for different metrics and creates a single plot with rows for each injection rate
     and columns for each metric (tuples, memory, throughput, latency).
     """
-    # Metrics and their corresponding filenames
+    # metrics and their corresponding filenames
     metrics = {
         'tuples': 'tuples.count.csv',
         'memory': 'memory.size.csv',
@@ -16,12 +16,10 @@ def plot_metrics_by_rate_bar(base_folder, colors, wa_values, ws_values, injectio
         'latency': 'latency.average.csv'
     }
 
-    # order of the (wa, ws) combinations
+    # order of the (wa, ws): starting from min(wa) and max(ws)
     order = [f"({wa}, {ws})" for wa in wa_values for ws in sorted(ws_values, reverse=True)]
-
     # initialize a dictionary to store data for each injection rate
     data_by_rate = {rate: {metric: [] for metric in metrics} for rate in injection_rates}
-
     # define colors for each injection rate
     rate_colors = {rate: colors[i] for i, rate in enumerate(injection_rates)}
 
@@ -48,22 +46,21 @@ def plot_metrics_by_rate_bar(base_folder, colors, wa_values, ws_values, injectio
             print(f"Error parsing path {root}: {e}")
             continue
 
-    # Create a single plot
+    # create a single plot
     num_rates = len(injection_rates)
     num_metrics = len(metrics)
-
     fig, axes = plt.subplots(num_rates, num_metrics, figsize=(num_metrics * 6, num_rates * 4))
     # fig.suptitle("Metrics by Injection Rate", fontsize=20)
 
     for row, rate in enumerate(injection_rates):
         for col, metric in enumerate(metrics.keys()):
             ax = axes[row, col] if num_rates > 1 else axes[col]
-            data = pd.DataFrame(data_by_rate[rate][metric], columns=['Combination', 'Value'])
+            data = pd.DataFrame(data_by_rate[rate][metric], columns=['combination', 'value'])
             if not data.empty:
                 # enforce the correct order of x-axis
-                data['Combination'] = pd.Categorical(data['Combination'], categories=order, ordered=True)
+                data['combination'] = pd.Categorical(data['combination'], categories=order, ordered=True)
                 data = data.sort_values(by='Combination')
-                ax.bar(data['Combination'], data['Value'], color = rate_colors[rate])
+                ax.bar(data['combination'], data['value'], color = rate_colors[rate])
             unit = 't' if metric == 'tuples' else 'GB' if metric == 'memory' else 't/s' if metric == 'throughput' else 'ms'
             ax.set_title(f"{metric.capitalize()} ({unit})")
             if row == num_rates - 1:
@@ -83,11 +80,8 @@ def plot_metrics_by_rate_bar(base_folder, colors, wa_values, ws_values, injectio
 
 
 def plot_metrics_by_rate_line(base_folder, colors, wa_values, ws_values, injection_rates):
-    """
-    Reads CSV files for different metrics and creates a single plot with rows for each injection rate
-    and columns for each metric (tuples, memory, throughput, latency).
-    """
-    # Metrics and their corresponding filenames
+
+    # metrics and their corresponding filenames
     metrics = {
         'tuples': 'tuples.count.csv',
         'memory': 'memory.size.csv',
@@ -95,7 +89,7 @@ def plot_metrics_by_rate_line(base_folder, colors, wa_values, ws_values, injecti
         'latency': 'latency.average.csv'
     }
 
-    # order of the (wa, ws) combinations
+    # order of the (wa, ws): starting from min(wa) and max(ws)
     order = [f"({wa}, {ws})" for wa in wa_values for ws in sorted(ws_values, reverse=True)]
 
     # initialize a dictionary to store data for each injection rate
@@ -127,7 +121,7 @@ def plot_metrics_by_rate_line(base_folder, colors, wa_values, ws_values, injecti
             print(f"Error parsing path {root}: {e}")
             continue
 
-    # Create a single plot
+    # create a single plot
     num_metrics = len(metrics)
     num_cols = 2
     num_rows = (num_metrics + 1) // num_cols
