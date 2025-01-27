@@ -1,16 +1,16 @@
 #!/bin/bash
 
 # Define base folder and input file
-base_folder="/home/vincenzo/woost/data/output"
+base_folder="/home/jingyu/woost/data/output"
 input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
-wa_list=(60)
+wa_list=(60) # sec
 ws_list=(10800)
-duration_list=(600000)
+duration_list=(600000) # ms
 d_list=("inf" 1200 600 60 15 0)
 repetition_list=(1 2)
-rate_list=(200000 100000 50000 40000 25000)
+rate_list=(200000 100000 50000 40000 25000) # t/s
 
 # Iterate over all combinations of values
 for wa in "${wa_list[@]}"; do
