@@ -43,12 +43,12 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
     private Metric maxEventTimeMetric;
 
-    private TreeMap<Long, Set<String>> tsKeys;
-    private HashMap<String, Long> keyLatestTs;
+    private TreeMap<Long, Set<String>> tsKeys; // map ts to sets of window keys
+    private HashMap<String, Long> keyLatestTs; // map window keys to their latest ts
 
     // Used for compression
     private ByteArrayOutputStream baos;
-    private ObjectOutputStream oos;
+    private ObjectOutputStream oos; 
 
     public WoostAggregateWithCompression(
             String id,
@@ -267,10 +267,11 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
                     try {
                         baos = new ByteArrayOutputStream();
-                        oos = new ObjectOutputStream(baos);
+                        oos = new ObjectOutputStream(baos); // serialized into binary format
                         oos.writeObject(wToCompress);
                         oos.close();
                         // assert (!compressedWins.containsKey(wK));
+                        // the serialized byte array is retrieved using 'baos.toByteArray()'
                         compressedWins.put(wK, Snappy.compress(baos.toByteArray()));
                         memoryChange += compressedWins.get(wK).length;
 
@@ -312,6 +313,10 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
             memoryChange -= compressedWins.get(k).length;
 
             try {
+            // compressedWins.get(k): returns the compressed byte key
+            // Snappy.uncompress: decompress the byte array into its original serialized format
+            // ByteArrayInputStream: wrap in 'ByteArrayInputStream' to allow reading from the byte array as if it were an input stream
+            // ObjectInputStream: convert the serialized byte strean back into a 'WoostTimeWindow' object
                 result = (WoostTimeWindow<IN, OUT>) new ObjectInputStream(
                         new ByteArrayInputStream(Snappy.uncompress(compressedWins.get(k)))).readObject();
             } catch (ClassNotFoundException | IOException e1) {
@@ -320,6 +325,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
 
             // long winMemBeforeDecompress = result.getSizeInBytes();
             // result.decompress();
+            // after decompressing, the memory occupied by the deserialized 'WoostTimeWindow' object is added to 'memoryChange'
             memoryChange += result.getSizeInBytes();
 
             decompressions++;
@@ -328,7 +334,7 @@ public class WoostAggregateWithCompression<IN extends RichTuple, OUT extends Ric
             compressedWins.remove(k);
         } else if (uncompressedWins.containsKey(k)) {
             result = uncompressedWins.get(k);
-        } else {
+        } else {  // create a new window if it doesn't exist
             result = aggregateWindow.woostFactory();
             result.setKey(k);
             result.setInstanceNumber(instance);
