@@ -23,4 +23,6 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
 
     public long getLastAddedTs();
 
+    // public void merge(WoostTimeWindow<IN, OUT> otherWindow);
+
 }
