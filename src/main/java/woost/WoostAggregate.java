@@ -23,13 +23,13 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric windowsMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
-
-    // compression related
-    private Metric compressionsMetric;
-    private Metric decompressionMetric;
-    private TimeMetric compressionRatio;
-
     private Metric maxEventTimeMetric;
+    private TimeMetric executionTimeMetric;
+    private TimeMetric executionRatioTimeMetric;
+
+    private static long totalExecutionTime = 0; // save total execution time
+    private static long executionCount = 0; // save number of executions
+    private static long avgExecutionTime = 1; // default value to avoid division by 0
 
     public WoostAggregate(
             String id,
@@ -37,21 +37,17 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             int parallelismDegree,
             long windowSize,
             long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow) {
+            WoostTimeWindow<IN, OUT> aggregateWindow) 
+            {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
-
-        // I am always creating the metrics, even if not used, so that each experiment
-        // produces the same files
-        compressionsMetric = LiebreContext.userMetrics().newTotalCountMetric("comp", "count");
-        decompressionMetric = LiebreContext.userMetrics().newTotalCountMetric("dec", "count");
-        compressionRatio = LiebreContext.userMetrics().newAverageTimeMetric("ratio", "percent");
-
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+        executionTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executiontime", "average");
+        executionRatioTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executionratio", "ratio");
 
     }
 
@@ -61,22 +57,21 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windowsMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
-        compressionsMetric.enable();
-        decompressionMetric.enable();
         maxEventTimeMetric.enable();
-        compressionRatio.enable();
+        executionTimeMetric.enable();
+        executionRatioTimeMetric.enable();
     }
 
+    // disable all the metrics when the operator stops execution
     @Override
     public void disable() {
         super.disable();
         windowsMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
-        compressionsMetric.disable();
-        decompressionMetric.disable();
         maxEventTimeMetric.disable();
-        compressionRatio.disable();
+        executionTimeMetric.disable();
+        executionRatioTimeMetric.disable();
     }
 
     // Iterators, entries and wins
@@ -90,7 +85,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     long windowsChange;
 
     public List<OUT> processTupleIn1(IN t) {
-        
+        System.out.println("Entering processTupleIn1 () with tuple: " + t);
+        long startTime = System.nanoTime(); // starting execution time tracking
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -101,29 +97,37 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         checkIncreasingTimestamps(t);
 
         latestTimestamp = t.getTimestamp();
-
+        System.out.println("latestTimeStamp: " + latestTimestamp);
+        // the left boundary of the earliest time window that should be active for this tuple
         long tL = getEarliestWinStartTS(latestTimestamp);
+        System.out.println("tL: " + tL);
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
-
+            // iterate over all windows in 'windows'
             i1 = windows.entrySet().iterator();
             while (i1.hasNext()) {
                 e1 = i1.next();
-
+                String key = e1.getKey();
+                System.out.println("Processing key: " + key);
+                WoostTimeWindow<IN, OUT> windows = e1.getValue();
+                System.out.println("Processing windows: " + windows);
+                // retrieve aggregated results from each active window
                 e1.getValue().setLatestStimulus(t.getStimulus());
                 OUT outT = e1.getValue().getAggregatedResult();
+                // added to 'result' if a result is available
                 if (outT != null) {
                     result.add(outT);
+                    System.out.println("result: " + result);
                 }
-
+                // remove tuples and memory usage of the old window before sliding
                 tuplesChange -= e1.getValue().getNumberOfTuples();
                 memoryChange -= e1.getValue().getSizeInBytes();
-
+                // mmoving the window forward by WA
                 e1.getValue().slideTo(earliestWinLeftBoundary + WA);
-
+                // updates memory and tuple count after sliding
                 tuplesChange += e1.getValue().getNumberOfTuples();
                 memoryChange += e1.getValue().getSizeInBytes();
-
+                // if the window is empty after sliding, remove it from 'windows'
                 if (e1.getValue().isEmpty()) {
                     i1.remove();
                     windowsChange--;
@@ -133,8 +137,9 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             earliestWinLeftBoundary += WA;
         }
 
+        // if a window for the key doesn't exist, it creates one
         String k = keyExtractor.getKey(t);
-
+        System.out.println("Extracted key: " + k);
         if (!windows.containsKey(k)) {
             wToAdd = aggregateWindow.woostFactory();
             wToAdd.setKey(k);
@@ -144,25 +149,41 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             windows.put(k, wToAdd);
             windowsChange++;
         }
-
+        // substract the current memory usage of the window associated with key 'k' from the 'memoryChange'
         memoryChange -= windows.get(k).getSizeInBytes();
 
         windows.get(k).add(t);
-
+       // add the updated memroy usage of the window (after adding the tuple) back to the 'memoryChange' -- net memory change
         memoryChange += windows.get(k).getSizeInBytes();
         tuplesChange++;
         
         earliestWinLeftBoundary = tL;
+        System.out.println("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
+
+        long endTime = System.nanoTime();
+        long elapsedTime = (endTime - startTime) / 1000000; // convert nanoseconds to ms
+
+        // update execution time stats
+        synchronized (WoostAggregate.class){ // ensure thread safety
+            totalExecutionTime += elapsedTime;
+            executionCount++;
+            avgExecutionTime = totalExecutionTime / executionCount;
+        }
 
         // Update metrics
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
-        maxEventTimeMetric.record(t.getTimestamp());
         windowsMetric.record(windowsChange);
-        compressionRatio.record(100);
+        executionTimeMetric.record(elapsedTime);
+        executionRatioTimeMetric.record(100);
 
+        System.out.println("Returned result: " + result);
         return result;
+    }
+
+    public static long getAvgExecutionTime() {
+        return avgExecutionTime;
     }
 
 }
