@@ -46,7 +46,8 @@ public class TupleInput implements RichTuple, Serializable {
   protected TupleInput(String[] readings) {
     this(Integer
         .valueOf(readings[0]), Long.valueOf(readings[1]),
-        Integer.valueOf(readings[2]), Integer
+        Integer.valueOf(readings[2]), 
+        Integer
             .valueOf(readings[3]),
         Integer
             .valueOf(readings[4]),
