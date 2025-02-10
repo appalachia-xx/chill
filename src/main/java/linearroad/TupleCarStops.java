@@ -8,10 +8,13 @@ import common.tuple.BaseRichTuple;
 public class TupleCarStops extends BaseRichTuple {
 
   private int stops;
+  // private long latestStimulus;
 
   public TupleCarStops(long time, String key, int stops, long stimulus) {
     super(stimulus,time,key);
     this.stops = stops;
+    // his.latestStimulus = stimulus;
+    // System.out.println("TupleCarStops created with stimulus; " + stimulus);
   }
 
   public int getStops() {
@@ -45,5 +48,9 @@ public class TupleCarStops extends BaseRichTuple {
   @Override
   public String toString() {
     return getTimestamp() + "," + key + "," + stops;
+  }
+
+  public TupleCarStops withUpdatedTimestamp (long newTime) {
+    return new TupleCarStops(newTime, this.key, this.stops, this.getStimulus());
   }
 }
