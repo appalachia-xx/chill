@@ -59,6 +59,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             return null;
         }
 
+        // System.out.println("Source emitted tuple: " + result);
+
         if (firstInvocationTs == -1) {
             firstInvocationTs = System.currentTimeMillis();
         }
@@ -88,6 +90,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         String nextLine = null;
         try {
             nextLine = reader.readLine();
+            // System.out.println("Read line from file: " + nextLine);
         } catch (IOException e) {
             LOGGER.warn("Text Source failed to read", e);
         }
