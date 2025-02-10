@@ -1,8 +1,12 @@
 package linearroad;
 
 import java.io.Serializable;
+import java.util.HashMap;
 import java.util.LinkedList;
+import java.util.List;
 import java.util.Queue;
+import java.util.Map;
+import java.util.HashMap;
 
 import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
@@ -68,18 +72,52 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     }
 
     @Override
+    // public TupleCarStops getAggregatedResult() {
+    //     boolean stopped = false;
+    //     int stops = 0;
+    //     for (TupleInput t : tuples) {
+    //         if (!stopped && t.getSpeed() == 0) {
+    //             stops++;
+    //             stopped = true;
+    //         } else if (stopped && t.getSpeed() > 0) {
+    //             stopped = false;
+    //         }
+    //     }
+    //     return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
+    // }
+
     public TupleCarStops getAggregatedResult() {
-        boolean stopped = false;
-        int stops = 0;
-        for (TupleInput t : tuples) {
-            if (!stopped && t.getSpeed() == 0) {
-                stops++;
-                stopped = true;
-            } else if (stopped && t.getSpeed() > 0) {
-                stopped = false;
+        int tupleCount = tuples.size();
+        System.out.println("tuples for aggregation: " + tuples);
+        return new TupleCarStops(currentWinLeftBoundary, key, tupleCount, latestStimulus);
+    }
+
+    public <T extends TupleCarStops> List<T> combineResults(List<T> paneResults) {
+        if (paneResults == null || paneResults.isEmpty()) {
+            System.err.println("Error: combineResults() received an empty list!");
+            return new LinkedList<>();
+        }
+
+        Map<String, Integer> aggregatedStops = new HashMap<>();
+        long earlistTimestamp = Long.MAX_VALUE;
+        long latestStimulus = 0;
+
+        for (T paneResult: paneResults) {
+            if (paneResult != null) {
+                String key = paneResult.getKey();
+                int stops = paneResult.getStops();
+                System.out.println("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", stops: " + stops);
+                aggregatedStops.put(key, aggregatedStops.getOrDefault(key, 0) + stops);
+                earlistTimestamp = Math.min(earlistTimestamp, paneResult.getTimestamp());
+                latestStimulus = Math.max(latestStimulus, paneResult.getStimulus());
             }
         }
-        return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
+
+        List<T> mergedResults = new LinkedList<>();
+        for (Map.Entry<String, Integer> entry : aggregatedStops.entrySet()) {
+            mergedResults.add((T)new TupleCarStops(earlistTimestamp, entry.getKey(), entry.getValue(), latestStimulus));
+        }
+        return mergedResults;
     }
 
     @Override
@@ -107,29 +145,6 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         return tuplesSize + 144;
     }
 
-    // @Override
-    // public boolean isCompressed() {
-    //     return isCompressed;
-    // }
-
-    // @Override
-    // public void compress() {
-    //     if (isCompressed) {
-    //         throw new UnsupportedOperationException("Cannot invoke method 'compress' on an already compressed window");
-    //     } else {
-    //         isCompressed = true;
-    //     }
-    // }
-
-    // @Override
-    // public void decompress() {
-    //     if (!isCompressed) {
-    //         throw new UnsupportedOperationException("Cannot invoke method 'decompress' on an already decompressed window");
-    //     } else {
-    //         isCompressed = false;
-    //     }
-    // }
-
 	@Override
 	public void setLatestStimulus(long latestStimulus) {
 		this.latestStimulus = latestStimulus;
@@ -147,7 +162,5 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
                 + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";
     }
-
-    
 
 }
