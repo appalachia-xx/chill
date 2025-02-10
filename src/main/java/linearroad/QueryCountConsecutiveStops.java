@@ -2,6 +2,7 @@ package linearroad;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.PrintStream;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -20,18 +21,22 @@ import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
 import woost.WoostAggregate;
-import woost.WoostAggregateWithCompression;
+import woost.WoostAggregateWithPane;
 
 public class QueryCountConsecutiveStops {
 
     public static void main(String[] args) throws ParseException, IOException {
+        // PrintStream fileout = new PrintStream(new File("output.log"));
+        // System.setOut(fileout); // redirects System.out.printlin() to output.log
+        // System.setErr(fileout); // redirects System.err.println() to output.log
+        System.out.println("Starting the application ... ");
 
         Options options = new Options();
         options.addOption("i", "inputFile", true, "Input file path");
         options.addOption("s", "statsFolder", true, "Output folder for stats");
         options.addOption("h", "help", false, "Print usage");
-        options.addOption("c", "compressionEnabled", true, "Defines whether compression should be enabled or not");
-        options.addOption("d", "compressionThreshold", true, "Defines the compression threshold");
+        options.addOption("e", "paneEnabled", true, "Defines whether pane should be enabled or not");
+        // options.addOption("pa", "paneBased", true, "Defines the pane-based window");
         options.addOption("l", "experimentLength", true, "Length of the experiment in milliseconds");
         options.addOption("wa", "windowAdvance", true, "Aggregate's window advance");
         options.addOption("ws", "windowSize", true, "Aggregate's window size");
@@ -46,8 +51,8 @@ public class QueryCountConsecutiveStops {
         CommandLine cmd = parser.parse(options, args);
         String reportFolder = cmd.getOptionValue("s");
         String inputFile = cmd.getOptionValue("i");
-        boolean compressionEnabled = Boolean.parseBoolean(cmd.getOptionValue("c", "false"));
-        long compressionThreshold = Long.parseLong(cmd.getOptionValue("d", String.valueOf(Long.MAX_VALUE)));
+        boolean paneEnabled = Boolean.parseBoolean(cmd.getOptionValue("e", "false"));
+        // long paneBased = Long.parseLong(cmd.getOptionValue("d", String.valueOf(Long.MAX_VALUE)));
         long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
         long wa = Long.parseLong(cmd.getOptionValue("wa"));
         long ws = Long.parseLong(cmd.getOptionValue("ws"));
@@ -64,9 +69,9 @@ public class QueryCountConsecutiveStops {
 
         Operator<TupleInput, TupleCarStops> agg = null;
 
-        if (compressionEnabled) {
-            agg = q.addOperator(new WoostAggregateWithCompression<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
-                    new WindowCountStops(), compressionThreshold));
+        if (paneEnabled) {
+            agg = q.addOperator(new WoostAggregateWithPane<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
+                    new WindowCountStops()));
         } else {
             agg = q.addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
                     new WindowCountStops()));
