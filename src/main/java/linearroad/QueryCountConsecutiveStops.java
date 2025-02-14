@@ -3,6 +3,7 @@ package linearroad;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.io.OutputStream;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -23,13 +24,17 @@ import query.Query;
 import woost.WoostAggregate;
 import woost.WoostAggregateWithPane;
 
-public class QueryCountConsecutiveStops {
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Level;
+import org.apache.logging.log4j.Logger;
 
+public class QueryCountConsecutiveStops {
+    private static final Logger logger = LogManager.getLogger(QueryCountConsecutiveStops.class);
     public static void main(String[] args) throws ParseException, IOException {
-        // PrintStream fileout = new PrintStream(new File("output.log"));
-        // System.setOut(fileout); // redirects System.out.printlin() to output.log
-        // System.setErr(fileout); // redirects System.err.println() to output.log
-        System.out.println("Starting the application ... ");
+        // System.setOut(new PrintStream(new LoggingOutputStream(LogManager.getLogger("STDOUT"), Level.INFO), true));
+        // System.setErr(new PrintStream(new LoggingOutputStream(LogManager.getLogger("STDERR"), Level.ERROR), true));
+
+        logger.debug("Starting the application ... ");
 
         Options options = new Options();
         options.addOption("i", "inputFile", true, "Input file path");
@@ -43,9 +48,6 @@ public class QueryCountConsecutiveStops {
         options.addOption("o", "outputFile", true, "File to output tuples");
         options.addOption("t", "injectorType", true, "Type of injector");
         options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
-
-        // long heapSize = Runtime.getRuntime().totalMemory();
-        // System.out.println("Heap Size = " + heapSize);
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);

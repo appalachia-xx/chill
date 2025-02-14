@@ -13,8 +13,6 @@ public class TupleCarStops extends BaseRichTuple {
   public TupleCarStops(long time, String key, int stops, long stimulus) {
     super(stimulus,time,key);
     this.stops = stops;
-    // his.latestStimulus = stimulus;
-    // System.out.println("TupleCarStops created with stimulus; " + stimulus);
   }
 
   public int getStops() {

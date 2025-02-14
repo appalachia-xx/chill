@@ -12,6 +12,10 @@ import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
 import woost.WoostAggregate;
 import woost.WoostTimeWindow;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 /**
  * TODO Please notice: the right way would be to define serialyzers, not put
  * transient here, otherwise the tuple might not be usable in other
@@ -27,8 +31,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     long tuplesSize;
     long getLastAddedTs;
 
-    // // Compression related
-    // transient boolean isCompressed;
+    public Logger logger = LogManager.getLogger();
 
     // Latency related
     transient long latestStimulus;
@@ -88,7 +91,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
 
     public TupleCarStops getAggregatedResult() {
         int tupleCount = tuples.size();
-        System.out.println("tuples for aggregation: " + tuples);
+        logger.debug("tuples for aggregation: " + tuples);
         return new TupleCarStops(currentWinLeftBoundary, key, tupleCount, latestStimulus);
     }
 
@@ -106,7 +109,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             if (paneResult != null) {
                 String key = paneResult.getKey();
                 int stops = paneResult.getStops();
-                System.out.println("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", stops: " + stops);
+                logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", stops: " + stops);
                 aggregatedStops.put(key, aggregatedStops.getOrDefault(key, 0) + stops);
                 earlistTimestamp = Math.min(earlistTimestamp, paneResult.getTimestamp());
                 latestStimulus = Math.max(latestStimulus, paneResult.getStimulus());

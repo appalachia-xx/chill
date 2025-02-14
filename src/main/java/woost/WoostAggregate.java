@@ -13,8 +13,12 @@ import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
 import query.LiebreContext;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 @SuppressWarnings("unchecked")
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
+    public Logger logger = LogManager.getLogger();
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private HashMap<String, WoostTimeWindow<IN, OUT>> windows;
@@ -85,7 +89,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     long windowsChange;
 
     public List<OUT> processTupleIn1(IN t) {
-        System.out.println("Entering processTupleIn1 () with tuple: " + t);
+        logger.debug("Entering processTupleIn1 () with tuple: " + t);
         long startTime = System.nanoTime(); // starting execution time tracking
         // Prepare statistics vars
         memoryChange = 0;
@@ -97,10 +101,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         checkIncreasingTimestamps(t);
 
         latestTimestamp = t.getTimestamp();
-        System.out.println("latestTimeStamp: " + latestTimestamp);
+        logger.debug("latestTimeStamp: " + latestTimestamp);
         // the left boundary of the earliest time window that should be active for this tuple
         long tL = getEarliestWinStartTS(latestTimestamp);
-        System.out.println("tL: " + tL);
+        logger.debug("tL: " + tL);
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
             // iterate over all windows in 'windows'
@@ -108,16 +112,16 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             while (i1.hasNext()) {
                 e1 = i1.next();
                 String key = e1.getKey();
-                System.out.println("Processing key: " + key);
+                logger.debug("Processing key: " + key);
                 WoostTimeWindow<IN, OUT> windows = e1.getValue();
-                System.out.println("Processing windows: " + windows);
+                logger.debug("Processing windows: " + windows);
                 // retrieve aggregated results from each active window
                 e1.getValue().setLatestStimulus(t.getStimulus());
                 OUT outT = e1.getValue().getAggregatedResult();
                 // added to 'result' if a result is available
                 if (outT != null) {
                     result.add(outT);
-                    System.out.println("result: " + result);
+                    logger.debug("result: " + result);
                 }
                 // remove tuples and memory usage of the old window before sliding
                 tuplesChange -= e1.getValue().getNumberOfTuples();
@@ -139,7 +143,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         // if a window for the key doesn't exist, it creates one
         String k = keyExtractor.getKey(t);
-        System.out.println("Extracted key: " + k);
+        logger.debug("Extracted key: " + k);
         if (!windows.containsKey(k)) {
             wToAdd = aggregateWindow.woostFactory();
             wToAdd.setKey(k);
@@ -158,7 +162,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesChange++;
         
         earliestWinLeftBoundary = tL;
-        System.out.println("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
+        logger.debug("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
 
         long endTime = System.nanoTime();
         long elapsedTime = (endTime - startTime) / 1000000; // convert nanoseconds to ms
@@ -178,7 +182,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         executionTimeMetric.record(elapsedTime);
         executionRatioTimeMetric.record(100);
 
-        System.out.println("Returned result: " + result);
+        logger.debug("Returned result: " + result);
         return result;
     }
 

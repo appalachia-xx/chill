@@ -15,6 +15,9 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 enum InjectorType {
     FIXEDRATE, REALRATE;
 }
@@ -35,6 +38,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long firstTupleTs = -1;
     private long lastSendNano = 0;
     private long nanoSleep;
+
+    public Logger logger = LogManager.getLogger();
 
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep) {
         Validate.notBlank(path, "path");
@@ -59,7 +64,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             return null;
         }
 
-        // System.out.println("Source emitted tuple: " + result);
+        // logger.debug("Source emitted tuple: " + result);
 
         if (firstInvocationTs == -1) {
             firstInvocationTs = System.currentTimeMillis();
@@ -90,7 +95,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         String nextLine = null;
         try {
             nextLine = reader.readLine();
-            // System.out.println("Read line from file: " + nextLine);
+            // logger.debug("Read line from file: " + nextLine);
         } catch (IOException e) {
             LOGGER.warn("Text Source failed to read", e);
         }

@@ -7,9 +7,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.Map.Entry;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
-import java.util.Collection;
 
 import common.metrics.Metric;
 import common.metrics.TimeMetric;
@@ -19,6 +16,9 @@ import component.operator.in1.aggregate.TimeAggregate;
 import linearroad.TupleCarStops;
 import linearroad.WindowCountStops;
 import query.LiebreContext;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 @SuppressWarnings("unchecked")
 public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
@@ -35,8 +35,10 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     private TimeMetric executionTimeMetric;
     private TimeMetric executionRatioTimeMetric;
 
+    public Logger logger = LogManager.getLogger();
+
     private int panesPerWindow;
-    // private Map<String, Map<Long, OUT>> paneResultMap;
+    private Map<String, Map<Long, OUT>> paneResultMap;
     private TreeMap<Long, List<String>> tsKeys;
     
     public WoostAggregateWithPane(
@@ -92,7 +94,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     long paneWindowsChange;
 
     public List<OUT> processTupleIn1(IN t) {
-        System.out.println("Entering processTupleIn1 () with tuple: " + t);
+        logger.debug("Entering processTupleIn1 () with tuple: " + t);
         long startTime = System.nanoTime(); // starting execution time tracking
         // Prepare statistics vars
         memoryChange = 0;
@@ -106,17 +108,17 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         Map<String, Map<Long, List<OUT>>> paneReusltMap = new HashMap<>();
         // Map<String, Map<Long, OUT>> paneReusltMap = new HashMap<>();
 
-        // Check timestamps are not decreasing
+        // check timestamps are not decreasing
         checkIncreasingTimestamps(t);
         
         latestTimestamp = t.getTimestamp();
-        System.out.println("tuple's TS/latesetTimeStamp: " + latestTimestamp);
-        long paneStartTime = getPaneStartTS(latestTimestamp);
-        System.out.println("paneStartTime: " + paneStartTime);
+        logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp);
+        long paneStartTime = getPaneST(latestTimestamp);
+        logger.debug("paneStartTime: " + paneStartTime);
 
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         long slidingWinEnd = slidingWinStart + WS;
-        System.out.println("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + slidingWinEnd);
+        logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + slidingWinEnd);
         
         // check if the last pane needs to be aggregated
         if (lastPaneStart != -1 && lastPaneStart < paneStartTime) {
@@ -124,10 +126,10 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             for (Iterator<Map.Entry<String, Map<Long, WoostTimeWindow<IN, OUT>>>> it = paneWindows.entrySet().iterator(); it.hasNext(); ) {
                 Entry<String, Map<Long, WoostTimeWindow<IN, OUT>>> entry = it.next();
                 String key = entry.getKey();
-                System.out.println("processing key: " + key);
+                logger.debug("processing key: " + key);
                 paneAggregatedResult.clear();
                 Map<Long, WoostTimeWindow<IN, OUT>> keyPanes = entry.getValue();
-                System.out.println("keyPanes: " + keyPanes);
+                logger.debug("keyPanes: " + keyPanes);
 
                 for(Iterator<Map.Entry<Long, WoostTimeWindow<IN, OUT>>> paneIt = keyPanes.entrySet().iterator(); paneIt.hasNext(); ){
                     Entry<Long, WoostTimeWindow<IN, OUT>> paneEntry = paneIt.next();
@@ -137,10 +139,19 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     OUT PaneResultPerKey = pastPane.getAggregatedResult();
                     if (PaneResultPerKey != null) {
                         paneAggregatedResult.add(PaneResultPerKey);
-                        System.out.println("paneAggregatedResult: " + paneAggregatedResult);
+                        logger.debug("paneAggregatedResult: " + paneAggregatedResult);
                     }
-                    // remove past pane after aggregation
-                    // paneIt.remove();
+                    // if the current pane is empty, then remove
+                    if (pastPane.isEmpty()) {
+                        paneIt.remove();
+                        paneWindowsChange--;
+                        logger.debug("Removed empty pane for key: " + key + " at paneST: " + pastPaneStart);
+                    }
+                }
+                // if all the panes under one key are removed, then remove this key
+                if (keyPanes.isEmpty()) {
+                    it.remove();
+                    logger.debug("Totally removeed the key: " + key);
                 }
                 // store the entire pane's aggregated results in 'paneResultMap'
                 if (!paneAggregatedResult.isEmpty()) {
@@ -148,14 +159,15 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     paneReusltMap.putIfAbsent(key, new HashMap<>());
                     paneReusltMap.get(key).putIfAbsent(lastPaneStart, new LinkedList<>());
                     paneReusltMap.get(key).get(lastPaneStart).addAll(paneAggregatedResult);
-                    System.out.println("paneReaultMap: " + paneReusltMap);
+                    logger.debug("paneResultMap: " + paneReusltMap);
                     // for (OUT aggregatedResult : paneAggregatedResult) {
                     //     paneReusltMap.get(key).put(lastPaneStart, aggregatedResult);
                     // }
-                    // System.out.println("Aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
+                    // logger.debug("Aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
                 }
             }
-            lastPaneStart += WA;
+            lastPaneStart = getNextPaneST(lastPaneStart);
+            logger.debug("updated lastPaneStart: " + lastPaneStart);
         }
 
         // check if a new sliding window has started
@@ -163,16 +175,19 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             // 6. fetch all stored pane results for the slidingw window
             List<OUT> paneResultsForWindow = new LinkedList<>();
             for (String key: paneReusltMap.keySet()) { // get the keys in paneResultMap
-                System.out.println("Key in the paneResultMap: " + key);
-                if (paneReusltMap.containsKey(key)) {
-                    for (long paneTS = earliestWinLeftBoundary; paneTS < earliestWinLeftBoundary + WS; paneTS += WA) {
-                        if (paneReusltMap.containsKey(key) && paneReusltMap.get(key).containsKey(paneTS)) {
-                            // paneResultsForWindow.add(paneReusltMap.get(key).get(paneTS));
-                            paneResultsForWindow.addAll(paneReusltMap.get(key).get(paneTS));
-                            System.out.println("paneResultsForWindow: " + paneResultsForWindow);
-                        }
+                logger.debug("Key in the paneResultMap: " + key);
+
+                long paneST = earliestWinLeftBoundary;
+                while (paneST < earliestWinLeftBoundary + WS) {
+                    if (paneReusltMap.containsKey(key) && paneReusltMap.get(key).containsKey(paneST)) {
+                        // paneResultsForWindow.add(paneReusltMap.get(key).get(paneTS));
+                        paneResultsForWindow.addAll(paneReusltMap.get(key).get(paneST));
+                        logger.debug("paneResultsForWindow: " + paneResultsForWindow);
                     }
+                    paneST = getNextPaneST(paneST);
+                    logger.debug("New paneST: " + paneST);
                 }
+
                 // combine pane results for sliding window
                 if (!paneResultsForWindow.isEmpty()) {
                     WoostTimeWindow<IN, OUT> aggregatedWindow = aggregateWindow.woostFactory();
@@ -183,7 +198,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
                     List<OUT> slidingWindowResult = (List<OUT>) ((WindowCountStops)aggregatedWindow)
                                                             .combineResults((List<TupleCarStops>)paneResultsForWindow);
-                    System.out.println("slidingWindowResult: " + slidingWindowResult);
+                    logger.debug("slidingWindowResult: " + slidingWindowResult);
                     // update ts to the starting time of the sliding window
                     List<OUT> finalSlidingWindowResult = new LinkedList<>();
                     for (OUT resultItem: slidingWindowResult) {
@@ -193,7 +208,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                             finalSlidingWindowResult.add(resultItem);
                         }
                     }
-                    System.out.println("finalSlidingWindowResult: " + finalSlidingWindowResult);
+                    logger.debug("finalSlidingWindowResult: " + finalSlidingWindowResult);
 
                     if (!finalSlidingWindowResult.isEmpty()) {
                         result = finalSlidingWindowResult;
@@ -202,15 +217,18 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             }
             earliestWinLeftBoundary += WA;
         }
+        // // cleaning empty sliding window
+        // paneReusltMap.entrySet().removeIf(entry -> entry.getValue().isEmpty());
+        // logger.debug("Cleaned paneResultMap: " + paneReusltMap);
 
         String k = keyExtractor.getKey(t);
-        System.out.println("extracted key: " + k);
+        logger.debug("extracted key: " + k);
         // initialize key if not present
         // ensure there is an entry for the given key 'k' in the 'paneWindows' map
         paneWindows.putIfAbsent(k, new HashMap<>());
         // get or create panes for this "key"
         Map<Long, WoostTimeWindow<IN, OUT>> panes = paneWindows.get(k);
-        // System.out.println("panes: " + panes);
+        // logger.debug("panes: " + panes);
 
          // create or get the current pane
         if (!panes.containsKey(paneStartTime)) {
@@ -228,14 +246,17 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         // add tuples to the corresponding pane
         WoostTimeWindow<IN, OUT> pane = panes.get(paneStartTime);
         pane.add(t);
-        System.out.println("pane: " + pane);
+        logger.debug("pane: " + pane);
         memoryChange += panes.get(paneStartTime).getSizeInBytes();
         tuplesChange++;
 
         lastPaneStart = paneStartTime;
-        System.out.println("lastPaneStart: " + lastPaneStart);
+        logger.debug("lastPaneStart: " + lastPaneStart);
         earliestWinLeftBoundary = slidingWinStart;
-        System.out.println("earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+        logger.debug("earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+
+        List<Long> panePattern = generatePanePattern(earliestWinLeftBoundary);
+        logger.debug("Generated panePattern for sliding windows: " + panePattern);
 
         long endTime = System.nanoTime();
         long elapsedTimePane = (endTime - startTime) / 1000000; // covert nanoseconds to ms
@@ -251,12 +272,94 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             executionRatioTimeMetric.record((elapsedTimePane * 100) / avgWinExecutionTime); 
         }
 
-        System.out.println("Returned result: " + result);
+        logger.debug("Returned result: " + result);
         return result;
     }
 
-    private long getPaneStartTS(long ts) {
-        return (ts / WA) * WA;
+    private List<Long> generatePanePattern (long earliestWinLeftBoundary) {
+        long quotient = WS / WA;
+        long remainder = WS % WA;
+        List<Long> panePattern = new LinkedList<>();
+        // determine which sliding window the 'earliestWinLeftBoundary' belongs to
+        long slidingWinIndex = earliestWinLeftBoundary / WA;
+
+        if (slidingWinIndex < quotient) {
+            int waCount = (int) (quotient - slidingWinIndex);
+            long patternSum = 0;
+
+            for (int i = 0; i < waCount; i++) {
+                panePattern.add(WA);
+                patternSum += WA;
+            }
+            while (patternSum < WS) {
+                panePattern.add(remainder);
+                patternSum += remainder;
+                if (patternSum >= WS) break;
+                panePattern.add(WA - remainder);
+                patternSum += (WA - remainder);
+            }
+        } else {
+            // fixed pattern: {remainder, wa-remainder, remainder, wa-remainder, ...}
+            long patternSum = 0;
+            while (patternSum < WS) {
+                panePattern.add(remainder);
+                patternSum += remainder;
+                if (patternSum >= WS) break;
+                panePattern.add(WA - remainder);
+                patternSum += (WA - remainder);
+            }
+        }
+        // logger.debug("Generated panePattern: " + panePattern);
+        return panePattern;
+    }
+
+    private long getPaneST(long ts) {
+        long slidingWinStart = getEarliestWinStartTS(ts);
+        List<Long> panePattern = generatePanePattern(slidingWinStart);
+
+        long paneStart = slidingWinStart;
+        for (long paneSize : panePattern) {
+            if (ts >= paneStart && ts < paneStart + paneSize) {
+                return paneStart;
+            }
+            paneStart += paneSize;
+        }
+        return paneStart;
+    }
+
+    private long getNextPaneST(long paneST) {
+        List<Long> panePattern = generatePanePattern(earliestWinLeftBoundary);
+
+        long nextPaneST = paneST;
+        long offset = paneST - earliestWinLeftBoundary;
+        long patternIndex = 0;
+        long accumulatedSize = 0;
+
+        // find where to start the panePattern
+        for (int i = 0; i < panePattern.size(); i++) {
+            accumulatedSize += panePattern.get(i);
+            if (accumulatedSize > offset) {
+                patternIndex = i;
+                break;
+            }
+        }
+
+        // find the nextPaneST from the patternIndex
+        for (int i = (int) patternIndex; i < panePattern.size(); i++) {
+            nextPaneST += panePattern.get(i);
+            if (nextPaneST > paneST) break; // found the nextpaneST
+        }
+
+        // for (long paneInterval : panePattern) {
+        //     if (nextPaneST >= earliestWinLeftBoundary + WS) {
+        //         break; // beyond sliding window's range
+        //     }
+        //     nextPaneST += paneInterval;
+        //     if (nextPaneST > earliestWinLeftBoundary) {
+        //         return nextPaneST; // found the next paneST
+        //     }
+        // }
+        return nextPaneST;
     }
 
 }

@@ -10,6 +10,9 @@ import component.sink.BaseSink;
 import component.sink.SinkFunction;
 import query.LiebreContext;
 
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
 public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
 
     private Metric outrateMetric;
@@ -17,6 +20,8 @@ public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
     private PrintWriter writer;
     private boolean writeOut;
     private String outPath;
+
+    public Logger logger = LogManager.getLogger();
 
     public SinkLogAndLatency(String id, SinkFunction<TupleCarStops> function, boolean writeOut, String outPath) {
         super(id, function);
@@ -53,13 +58,13 @@ public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
 
     @Override
     public void processTuple(TupleCarStops t) {
-        // System.out.println("Sink received tuple: " + t);
+        // logger.debug("Sink received tuple: " + t);
         super.processTuple(t);
         outrateMetric.record(1);
-        System.out.println("Processing tuple in sink: " + t);
-        System.out.println("Stimulus time: " + t.getStimulus());
-        System.out.println("Current time: " + System.currentTimeMillis());
-        System.out.println("Latency: " + (System.currentTimeMillis() - t.getStimulus()));
+        logger.debug("Processing tuple in sink: " + t);
+        logger.debug("Stimulus time: " + t.getStimulus());
+        logger.debug("Current time: " + System.currentTimeMillis());
+        logger.debug("Latency: " + (System.currentTimeMillis() - t.getStimulus()));
         latencyMetric.record(System.currentTimeMillis() - t.getStimulus());
         if (writeOut) {
             writer.println(t);
