@@ -101,23 +101,23 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             return new LinkedList<>();
         }
 
-        Map<String, Integer> aggregatedStops = new HashMap<>();
+        Map<String, Integer> aggregatedCounts = new HashMap<>();
         long earlistTimestamp = Long.MAX_VALUE;
         long latestStimulus = 0;
 
         for (T paneResult: paneResults) {
             if (paneResult != null) {
                 String key = paneResult.getKey();
-                int stops = paneResult.getStops();
-                logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", stops: " + stops);
-                aggregatedStops.put(key, aggregatedStops.getOrDefault(key, 0) + stops);
+                int counts = paneResult.getStops();
+                logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", counts: " + counts);
+                aggregatedCounts.put(key, aggregatedCounts.getOrDefault(key, 0) + counts);
                 earlistTimestamp = Math.min(earlistTimestamp, paneResult.getTimestamp());
                 latestStimulus = Math.max(latestStimulus, paneResult.getStimulus());
             }
         }
 
         List<T> mergedResults = new LinkedList<>();
-        for (Map.Entry<String, Integer> entry : aggregatedStops.entrySet()) {
+        for (Map.Entry<String, Integer> entry : aggregatedCounts.entrySet()) {
             mergedResults.add((T)new TupleCarStops(earlistTimestamp, entry.getKey(), entry.getValue(), latestStimulus));
         }
         return mergedResults;
