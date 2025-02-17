@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Define base folder and input file
-base_folder="/home/jingyu/woost/data/output"
+base_folder="/home/jingyu/chill/data/output"
 input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
