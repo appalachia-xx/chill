@@ -1,2 +1,2 @@
-# woost
+# chill
 pane-based
