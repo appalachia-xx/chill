@@ -89,7 +89,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     long windowsChange;
 
     public List<OUT> processTupleIn1(IN t) {
-        logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
         long startTime = System.nanoTime(); // starting execution time tracking
         // Prepare statistics vars
         memoryChange = 0;
@@ -101,10 +101,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         checkIncreasingTimestamps(t);
 
         latestTimestamp = t.getTimestamp();
-        logger.debug("latestTimeStamp: " + latestTimestamp);
+        // logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp);
         // the left boundary of the earliest time window that should be active for this tuple
         long tL = getEarliestWinStartTS(latestTimestamp);
-        logger.debug("tL: " + tL);
+        // logger.debug("slidingWinStart: " + tL);
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
             // iterate over all windows in 'windows'
@@ -112,16 +112,16 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             while (i1.hasNext()) {
                 e1 = i1.next();
                 String key = e1.getKey();
-                logger.debug("Processing key: " + key);
+                // logger.debug("processing key: " + key);
                 WoostTimeWindow<IN, OUT> windows = e1.getValue();
-                logger.debug("Processing windows: " + windows);
+                // logger.debug("processing windows: " + windows);
                 // retrieve aggregated results from each active window
                 e1.getValue().setLatestStimulus(t.getStimulus());
                 OUT outT = e1.getValue().getAggregatedResult();
                 // added to 'result' if a result is available
                 if (outT != null) {
                     result.add(outT);
-                    logger.debug("result: " + result);
+                    // logger.debug("result: " + result);
                 }
                 // remove tuples and memory usage of the old window before sliding
                 tuplesChange -= e1.getValue().getNumberOfTuples();
@@ -143,7 +143,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
         // if a window for the key doesn't exist, it creates one
         String k = keyExtractor.getKey(t);
-        logger.debug("Extracted key: " + k);
+        // logger.debug("Extracted key: " + k);
         if (!windows.containsKey(k)) {
             wToAdd = aggregateWindow.woostFactory();
             wToAdd.setKey(k);
@@ -162,16 +162,16 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesChange++;
         
         earliestWinLeftBoundary = tL;
-        logger.debug("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
+        // logger.debug("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
 
         long endTime = System.nanoTime();
-        long elapsedTime = (endTime - startTime) / 1000000; // convert nanoseconds to ms
+        long elapsedTime = (endTime - startTime); // nanoseconds
 
         // update execution time stats
         synchronized (WoostAggregate.class){ // ensure thread safety
             totalExecutionTime += elapsedTime;
             executionCount++;
-            avgExecutionTime = totalExecutionTime / executionCount;
+            avgExecutionTime = (long) ((totalExecutionTime / executionCount) / 1000000); // covert ms to nanoseconds
         }
 
         // Update metrics
@@ -182,7 +182,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         executionTimeMetric.record(elapsedTime);
         executionRatioTimeMetric.record(100);
 
-        logger.debug("Returned result: " + result);
+        logger.debug("returned result: " + result);
         return result;
     }
 

@@ -109,7 +109,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             if (paneResult != null) {
                 String key = paneResult.getKey();
                 int counts = paneResult.getStops();
-                logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", counts: " + counts);
+                // logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", counts: " + counts);
                 aggregatedCounts.put(key, aggregatedCounts.getOrDefault(key, 0) + counts);
                 earlistTimestamp = Math.min(earlistTimestamp, paneResult.getTimestamp());
                 latestStimulus = Math.max(latestStimulus, paneResult.getStimulus());

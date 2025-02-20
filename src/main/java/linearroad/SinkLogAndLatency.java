@@ -61,10 +61,8 @@ public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
         // logger.debug("Sink received tuple: " + t);
         super.processTuple(t);
         outrateMetric.record(1);
-        logger.debug("Processing tuple in sink: " + t);
-        logger.debug("Stimulus time: " + t.getStimulus());
-        logger.debug("Current time: " + System.currentTimeMillis());
-        logger.debug("Latency: " + (System.currentTimeMillis() - t.getStimulus()));
+        logger.debug("processing tuple in sink: " + t);
+        logger.debug("latency: "  + System.currentTimeMillis() + " - " + t.getStimulus() + " = " + (System.currentTimeMillis() - t.getStimulus()));
         latencyMetric.record(System.currentTimeMillis() - t.getStimulus());
         if (writeOut) {
             writer.println(t);
