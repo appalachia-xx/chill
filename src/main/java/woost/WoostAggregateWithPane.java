@@ -290,32 +290,32 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         List<Long> panePattern = new LinkedList<>();
         // determine which sliding window the 'earliestWinLeftBoundary' belongs to
         long slidingWinIndex = earliestWinLeftBoundary / WA;
+        long patternSum = 0;
 
-        if (slidingWinIndex < quotient) {
-            int waCount = (int) (quotient - slidingWinIndex);
-            long patternSum = 0;
-
-            for (int i = 0; i < waCount; i++) {
+        // special case: if WS % WA == 0, only repeat WA for "quotient" times
+        if (remainder == 0) {
+            for (int i = 0; i < quotient; i++) {
                 panePattern.add(WA);
-                patternSum += WA;
             }
-            while (patternSum < WS) {
-                panePattern.add(remainder);
-                patternSum += remainder;
-                if (patternSum >= WS) break;
-                panePattern.add(WA - remainder);
-                patternSum += (WA - remainder);
-            }
-        } else {
-            // fixed pattern: {remainder, wa-remainder, remainder, wa-remainder, ...}
-            long patternSum = 0;
-            while (patternSum < WS) {
-                panePattern.add(remainder);
-                patternSum += remainder;
-                if (patternSum >= WS) break;
-                panePattern.add(WA - remainder);
-                patternSum += (WA - remainder);
-            }
+            return panePattern;
+        }
+
+        // determine how many WAs in the first part of the pattern
+        int waCount = (slidingWinIndex < quotient) ? (int) (quotient - slidingWinIndex) : 0;
+
+        // add WAs
+        for (int i = 0; i < waCount; i++) {
+            panePattern.add(WA);
+            patternSum += WA;
+        }
+        
+        // add repeat pattern: {remainder, wa-remainder, remainder, wa-remainder, ...}
+        while (patternSum < WS) {
+            panePattern.add(remainder);
+            patternSum += remainder;
+            if (patternSum >= WS) break;
+            panePattern.add(WA - remainder);
+            patternSum += (WA - remainder);
         }
         return panePattern;
     }
