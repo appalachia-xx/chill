@@ -25,7 +25,10 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
     private Map<String, Map<Long, WoostTimeWindow<IN, OUT>>> paneWindows;
+    private Map<String, Map<Long, List<OUT>>> globalPaneResults = new HashMap<>();
     private long earliestWinLeftBoundary = -1;
+    private long cachedEarliestWinLeftBoundary = -1;
+    private List<Long> cachedPanePattern = null; 
     private long lastPaneStart = -1;
 
     private Metric paneWindowsMetric;
@@ -105,7 +108,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         List<OUT> paneAggregatedResult = new LinkedList<>();
         // Map<String, List<OUT>> slidingWindowAggregatedResults = new HashMap<>();
         Map<String, Map<Long, List<OUT>>> paneReusltMap = new HashMap<>();
-
+        
         // check timestamps are not decreasing
         checkIncreasingTimestamps(t);
         
@@ -142,17 +145,25 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                         paneAggregatedResult.add(PaneResultPerKey);
                         // logger.debug("paneAggregatedResult: " + paneAggregatedResult);
                     }
+                    
+                    tuplesChange -= pastPane.getNumberOfTuples();
+                    memoryChange -= pastPane.getSizeInBytes();
+                    // ensure only current pane tuples are processed
+                    pastPane.slideTo(paneStartTime);
+                    // logger.debug("pane slide to: " + paneStartTime);
+                    tuplesChange += pastPane.getNumberOfTuples();
+                    memoryChange += pastPane.getSizeInBytes();
                     // if the current pane is empty, then remove
                     if (pastPane.isEmpty()) {
                         paneIt.remove();
                         paneWindowsChange--;
-                        logger.debug("removed empty pane for key: " + key + " at paneST: " + pastPaneStart);
+                        // logger.debug("removed empty pane for key: " + key + " at paneST: " + pastPaneStart);
                     }
                 }
                 // if all the panes under one key are removed, then remove this key
                 if (keyPanes.isEmpty()) {
                     it.remove();
-                    logger.debug("totally removeed the key: " + key);
+                    // logger.debug("totally removeed the key: " + key);
                 }
                 // store the entire pane's aggregated results in 'paneResultMap'
                 if (!paneAggregatedResult.isEmpty()) {
@@ -163,6 +174,25 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                 }
             }
             logger.debug("aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
+            
+            for (Map.Entry<String, Map<Long, List<OUT>>> entry : paneReusltMap.entrySet()) {
+                String key = entry.getKey();
+                globalPaneResults.putIfAbsent(key, new HashMap<>());
+                for (Map.Entry<Long, List<OUT>> timeEntry : entry.getValue().entrySet()) {
+                    long timestamp = timeEntry.getKey();
+                    List<OUT> results = timeEntry.getValue();
+                    globalPaneResults.get(key).putIfAbsent(timestamp, new LinkedList<>());
+                    globalPaneResults.get(key).get(timestamp).addAll(results);
+                }
+                // logger.debug("globalPaneResults: " + globalPaneResults);
+            }
+            // remove pane results outside of sliding window
+            for (String key : globalPaneResults.keySet()) {
+                // logger.debug("before remove, earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+                globalPaneResults.get(key).entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
+            }
+            logger.debug("globalPaneResults: " + globalPaneResults);
+            
             lastPaneStart = getNextPaneST(lastPaneStart);
             logger.debug("updated lastPaneStart: " + lastPaneStart);
         }
@@ -173,13 +203,13 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             // fetch all stored pane results for the slidingw window
             List<OUT> paneResultsForWindow = new LinkedList<>();
             boolean hasValidPanes = false; // if this window has valid panes
-            for (String key: paneReusltMap.keySet()) { // get the keys in paneResultMap
-                // logger.debug("key in the paneResultMap: " + key);
+            for (String key: globalPaneResults.keySet()) { // get the keys in globalPaneResults
+                logger.debug("key in the paneResultMap: " + key);
 
                 long paneST = earliestWinLeftBoundary;
                 while (paneST < earliestWinLeftBoundary + WS) {
-                    if (paneReusltMap.containsKey(key) && paneReusltMap.get(key).containsKey(paneST)) {
-                        paneResultsForWindow.addAll(paneReusltMap.get(key).get(paneST));
+                    if (globalPaneResults.containsKey(key) && globalPaneResults.get(key).containsKey(paneST)) {
+                        paneResultsForWindow.addAll(globalPaneResults.get(key).get(paneST));
                         // logger.debug("paneResultsForWindow [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): " + paneResultsForWindow);
                         hasValidPanes = true;
                     }
@@ -203,15 +233,11 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     for (OUT resultItem: slidingWindowResult) {
                         if (resultItem instanceof TupleCarStops) {
                             finalSlidingWindowResult.add((OUT)((TupleCarStops) resultItem).withUpdatedTimestamp(earliestWinLeftBoundary));
-                            // TupleCarStops updatedTuple = ((TupleCarStops) resultItem)
-                            //         .withUpdatedTimestamp(earliestWinLeftBoundary) // update timestamp
-                            //         .withUpdateStimulus(t.getStimulus()); // update stimulus
-                            // finalSlidingWindowResult.add((OUT)updatedTuple);
                         } else {
                             finalSlidingWindowResult.add(resultItem);
                         }
                     }
-                    // logger.debug("finalSlidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): "+ finalSlidingWindowResult);
+                    logger.debug("finalSlidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): "+ finalSlidingWindowResult);
 
                     if (!finalSlidingWindowResult.isEmpty()) {
                         result = finalSlidingWindowResult;
@@ -263,8 +289,12 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         earliestWinLeftBoundary = slidingWinStart;
         logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
 
-        List<Long> panePattern = generatePanePattern(earliestWinLeftBoundary);
-        logger.debug("panePattern for window [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): " + panePattern);
+        // call 'generatePanePanttern' only once for each sliding window
+        if (earliestWinLeftBoundary != cachedEarliestWinLeftBoundary) {
+            cachedPanePattern = generatePanePattern(earliestWinLeftBoundary);
+            logger.debug("panePattern for window [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): " + cachedPanePattern);
+            cachedEarliestWinLeftBoundary = earliestWinLeftBoundary;
+        }
 
         long endTime = System.nanoTime();
         long elapsedTimePane = (endTime - startTime); // nanoseconds
