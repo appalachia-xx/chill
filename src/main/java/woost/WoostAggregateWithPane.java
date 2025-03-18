@@ -118,8 +118,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         latestTimestamp = t.getTimestamp();
         // logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp);
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
-        long slidingWinEnd = slidingWinStart + WS;
-        logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + slidingWinEnd);
+        logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + WS));
         long paneStartTime = getPaneST(latestTimestamp, slidingWinStart);
         // long paneStartTime = getPaneST(paneStartTime);
         logger.debug("paneStartTime: " + paneStartTime);
@@ -146,7 +145,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     OUT paneResultPerKey = pastPane.getAggregatedResult();
                     if (paneResultPerKey != null) {
                         paneAggregatedResult.add(paneResultPerKey); // paneAggregatedResult: list
-                        logger.debug("paneAggregatedResult: " + paneAggregatedResult);
+                        // logger.debug("paneAggregatedResult: " + paneAggregatedResult);
                     }
                     
                     tuplesChange -= pastPane.getNumberOfTuples();
@@ -169,31 +168,50 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     // logger.debug("totally removeed the key: " + key);
                 }
                 // store the entire pane's aggregated results in 'paneResultMap'
+                // if (!paneAggregatedResult.isEmpty()) {
+                //     paneReusltMap.putIfAbsent(key, new HashMap<>());
+                //     paneReusltMap.get(key).putIfAbsent(lastPaneStart, new LinkedList<>());
+                //     paneReusltMap.get(key).get(lastPaneStart).addAll(paneAggregatedResult);
+                //     // logger.debug("aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
+                // }
                 if (!paneAggregatedResult.isEmpty()) {
-                    paneReusltMap.putIfAbsent(key, new HashMap<>());
-                    paneReusltMap.get(key).putIfAbsent(lastPaneStart, new LinkedList<>());
-                    paneReusltMap.get(key).get(lastPaneStart).addAll(paneAggregatedResult);
+                    paneReusltMap.putIfAbsent("merged", new HashMap<>());
+                    paneReusltMap.get("merged").putIfAbsent(lastPaneStart, new LinkedList<>());
+                    paneReusltMap.get("merged").get(lastPaneStart).addAll(paneAggregatedResult);
                     // logger.debug("aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
                 }
             }
             logger.debug("aggregated result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneReusltMap);
             
-            for (Map.Entry<String, Map<Long, List<OUT>>> entry : paneReusltMap.entrySet()) {
-                String key = entry.getKey();
-                globalPaneResults.putIfAbsent(key, new HashMap<>());
-                for (Map.Entry<Long, List<OUT>> timeEntry : entry.getValue().entrySet()) {
-                    long timestamp = timeEntry.getKey();
-                    List<OUT> results = timeEntry.getValue();
-                    globalPaneResults.get(key).putIfAbsent(timestamp, new LinkedList<>());
-                    globalPaneResults.get(key).get(timestamp).addAll(results);
-                }
+            // for (Map.Entry<String, Map<Long, List<OUT>>> entry : paneReusltMap.entrySet()) {
+            //     String key = entry.getKey();
+            //     globalPaneResults.putIfAbsent(key, new HashMap<>());
+            //     for (Map.Entry<Long, List<OUT>> timeEntry : entry.getValue().entrySet()) {
+            //         long timestamp = timeEntry.getKey();
+            //         List<OUT> results = timeEntry.getValue();
+            //         globalPaneResults.get(key).putIfAbsent(timestamp, new LinkedList<>());
+            //         globalPaneResults.get(key).get(timestamp).addAll(results);
+            //     }
+            //     // logger.debug("globalPaneResults: " + globalPaneResults);
+            // }
+            // // remove pane results outside of sliding window
+            // for (String key : globalPaneResults.keySet()) {
+            //     // logger.debug("before remove, earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+            //     globalPaneResults.get(key).entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
+            // }
+            // logger.debug("globalPaneResults: " + globalPaneResults);
+            for (Map.Entry<Long, List<OUT>> timeEntry : paneReusltMap.get("merged").entrySet()) {
+                long timestamp = timeEntry.getKey();
+                List<OUT> results = timeEntry.getValue();
+                globalPaneResults.putIfAbsent("merged", new HashMap<>());
+                globalPaneResults.get("merged").putIfAbsent(timestamp, new LinkedList<>());
+                globalPaneResults.get("merged").get(timestamp).addAll(results);
+                
                 // logger.debug("globalPaneResults: " + globalPaneResults);
             }
             // remove pane results outside of sliding window
-            for (String key : globalPaneResults.keySet()) {
-                // logger.debug("before remove, earliestWinLeftBoundary: " + earliestWinLeftBoundary);
-                globalPaneResults.get(key).entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
-            }
+            // logger.debug("before remove, earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+            globalPaneResults.get("merged").entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
             logger.debug("globalPaneResults: " + globalPaneResults);
             
             lastPaneStart = getNextPaneST(lastPaneStart, slidingWinStart);
@@ -210,7 +228,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             boolean hasValidPanes = false; // if this window has valid panes
 
             for (String key: globalPaneResults.keySet()) { // get the keys in globalPaneResults
-                logger.debug("key in the globalPaneResults: " + key);
+                // logger.debug("key in the globalPaneResults: " + key);
                 int index = 0;
 
                 while (index < paneSTs.size() && paneSTs.get(index) < earliestWinLeftBoundary + WS) {
@@ -220,7 +238,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
                     if (globalPaneResults.containsKey(key) && globalPaneResults.get(key).containsKey(paneST)) {
                         paneResultsForWindow.addAll(globalPaneResults.get(key).get(paneST));
-                        logger.debug("paneResultsForWindow [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): " + paneResultsForWindow);
+                        logger.debug("paneResultsForWindow [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + ") after paneST (" + paneST + "): " + paneResultsForWindow);
                         hasValidPanes = true;
                     }
                 }
@@ -235,21 +253,24 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
                     List<OUT> slidingWindowResult = (List<OUT>) ((WindowCountStops)aggregatedWindow)
                                                             .combineResults((List<TupleCarStops>)paneResultsForWindow);
-                    // logger.debug("slidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + ") (after combined): " + slidingWindowResult);
+                    logger.debug("slidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + ") (after combined): " + slidingWindowResult);
+                    if (!slidingWindowResult.isEmpty()) {
+                        result = slidingWindowResult;
+                    }
                     // update ts to the starting time of the sliding window
-                    List<OUT> finalSlidingWindowResult = new LinkedList<>();
-                    for (OUT resultItem: slidingWindowResult) {
-                        if (resultItem instanceof TupleCarStops) {
-                            finalSlidingWindowResult.add((OUT)((TupleCarStops) resultItem).withUpdatedTimestamp(earliestWinLeftBoundary));
-                        } else {
-                            finalSlidingWindowResult.add(resultItem);
-                        }
-                    }
-                    logger.debug("finalSlidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): "+ finalSlidingWindowResult);
+                    // List<OUT> finalSlidingWindowResult = new LinkedList<>();
+                    // for (OUT resultItem: slidingWindowResult) {
+                    //     if (resultItem instanceof TupleCarStops) {
+                    //         finalSlidingWindowResult.add((OUT)((TupleCarStops) resultItem).withUpdatedTimestamp(earliestWinLeftBoundary));
+                    //     } else {
+                    //         finalSlidingWindowResult.add(resultItem);
+                    //     }
+                    // }
+                    // logger.debug("finalSlidingWindowResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "): "+ finalSlidingWindowResult);
 
-                    if (!finalSlidingWindowResult.isEmpty()) {
-                        result = finalSlidingWindowResult;
-                    }
+                    // if (!finalSlidingWindowResult.isEmpty()) {
+                    //     result = finalSlidingWindowResult;
+                    // }
                 }
             }
             if (!hasValidPanes) {
