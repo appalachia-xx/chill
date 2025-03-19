@@ -6,11 +6,11 @@ input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
 # repetition_list=(1)
-duration_list=(5000) # ms
-wa_list=(7 5 3) # sec
-ws_list=(30 13) # sec 
-rate_list=(1000 3000 6000 8000 10000) # t/s
-pane_list=("pane" "nopane")
+duration_list=(300000) # ms
+wa_list=(120 180 420) # sec 2,3,7miin
+ws_list=(480 1200) # sec 4,20min
+rate_list=(5000 10000 33000 50000 100000 200000) # t/s
+pane_list=("nopane" "pane")
 
 # Iterate over all combinations of values
 # for repetition in "${repetition_list[@]}"; do
@@ -32,19 +32,19 @@ for duration in "${duration_list[@]}"; do
                 mkdir -p "$target_folder"
 
                 for pane in "${pane_list[@]}"; do
-                    mkdir -p "${target_folder}/${pane}"                
+                    mkdir -p "${target_folder}/${pane}"
+                    log_file="${target_folder}/${pane}/output.log"                
 
                     if [[ "$pane" == "nopane" ]]; then
-                        log_file="${target_folder}/${pane}/output.log"
                         echo "starting experiment for ${id1} (no pane)"
                         args="-s ${target_folder}/${pane} -i ${input_file} -l ${duration} -wa ${wa} -ws ${ws} -t FIXEDRATE -n ${rate}"
-                        # mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dlog4j2.configurationFile=log4j-silent.xml
-                        mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dexec.redirectOutput=true >> "$log_file" 2>&1
+                        mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dlog4j2.configurationFile=log4j-silent.xml
+                        # mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dexec.redirectOutput=true >> "$log_file" 2>&1
                     else
-                        log_file="${target_folder}/${pane}/output.log"
                         echo "starting experiment for ${id1} (pane)"
                         args="-s ${target_folder}/${pane} -i ${input_file} -l ${duration} -wa ${wa} -ws ${ws} -t FIXEDRATE -n ${rate} -e true"
-                        mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dexec.redirectOutput=true >> "$log_file" 2>&1
+                        mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dlog4j2.configurationFile=log4j-silent.xml
+                        # mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" -Dexec.args="${args}" -Dexec.redirectOutput=true >> "$log_file" 2>&1
                     fi
                 done
             done
