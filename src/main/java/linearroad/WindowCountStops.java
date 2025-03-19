@@ -1,6 +1,8 @@
 package linearroad;
 
 import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
@@ -98,7 +100,8 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
     public <T extends TupleCarStops> List<T> combineResults(List<T> paneResults) {
         if (paneResults == null || paneResults.isEmpty()) {
             System.err.println("Error: combineResults() received an empty list!");
-            return new LinkedList<>();
+            // return new LinkedList<>();
+            return Collections.emptyList(); // return an immutable list to avoid creating a new Linkedlist instance each time
         }
 
         Map<String, Integer> aggregatedCounts = new HashMap<>();
@@ -116,7 +119,8 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             }
         }
 
-        List<T> mergedResults = new LinkedList<>();
+        // List<T> mergedResults = new LinkedList<>();
+        List<T> mergedResults = new ArrayList<>(aggregatedCounts.size());
         for (Map.Entry<String, Integer> entry : aggregatedCounts.entrySet()) {
             mergedResults.add((T)new TupleCarStops(earlistTimestamp, entry.getKey(), entry.getValue(), latestStimulus));
         }
