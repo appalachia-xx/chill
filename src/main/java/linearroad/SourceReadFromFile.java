@@ -58,6 +58,13 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             return null;
         }
         String t = readNextLine();
+        // prevent 'null' from being passed to 'fromReading()'
+        if (t == null) {
+            LOGGER.warn("(No more data to read, stop source.) Skipping null input line.");
+            done = true;
+            return null;
+        }
+
         TupleInput result = TupleInput.fromReading(t);
 
         if (result == null) {
@@ -92,14 +99,28 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     }
 
     private String readNextLine() {
+        if (reader == null) {
+            LOGGER.warn("BufferdReader is not initialized. File might be misssing");
+            done = true;
+            return null;
+        }
+
         String nextLine = null;
         try {
             nextLine = reader.readLine();
             // logger.debug("Read line from file: " + nextLine);
+            if (nextLine == null) {
+                LOGGER.warn("End of file reached.");
+                done = true;
+                // reader.close(); // close ol BufferdReader
+                // reader = new BufferedReader(new FileReader(path)); // reopen the file
+                // nextLine = reader.readLine(); // re-read the first line
+            }
         } catch (IOException e) {
             LOGGER.warn("Text Source failed to read", e);
+            done = true;
         }
-        done = (nextLine == null);
+        // done = (nextLine == null);
         return nextLine;
     }
 

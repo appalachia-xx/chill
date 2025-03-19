@@ -34,6 +34,9 @@ public class TupleInput implements RichTuple, Serializable {
   }
 
   public static TupleInput fromReading(String reading) {
+    if (reading == null || reading.trim().isEmpty()) {
+      throw new IllegalArgumentException("Input data cannot be null or empty.");
+    }
     try {
       String[] tokens = DELIMITER_PATTERN.split(reading.trim());
       return new TupleInput(tokens);
