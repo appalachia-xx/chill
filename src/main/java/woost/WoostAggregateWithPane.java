@@ -152,21 +152,60 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                     logger.debug("removed empty window for key: " + key);
                 }
             }
-            logger.debug("result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneAggregatedResult);
-            // if (!paneAggregatedResult.isEmpty()) {
-            //     paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
-            // }
-            // logger.debug("result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneResultMap);
-            // globalPaneResults.putAll(paneResultMap);
-            // // remove pane results outside of sliding window
-            // globalPaneResults.entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
-            // logger.debug("globalPaneResults: " + globalPaneResults);
+            // logger.debug("result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneAggregatedResult);
+            if (!paneAggregatedResult.isEmpty()) {
+                paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
+            }
+            logger.debug("result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneResultMap);
+            globalPaneResults.putAll(paneResultMap);
+            // remove pane results outside of sliding window
+            globalPaneResults.entrySet().removeIf(entry -> entry.getKey() < earliestWinLeftBoundary);
+            logger.debug("globalPaneResults: " + globalPaneResults);
             
             lastPaneStart = getNextPaneST(lastPaneStart, slidingWinStart);
             logger.debug("updated lastPaneStart: " + lastPaneStart);
-            result = paneAggregatedResult;
-            logger.debug("returned result: " + result);
-            return result;
+            // result = paneAggregatedResult;
+            // logger.debug("returned result: " + result);
+            // return result;
+        }
+
+        while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart) {
+            Map<String, Integer> keyToCount = new HashMap<>();
+            boolean hasValidPanes = false;
+
+            for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
+                long paneST = entry.getKey();
+                if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + WS)) {
+                    List<OUT> paneResult = entry.getValue();
+                    if (paneResult != null && !paneResult.isEmpty()) {
+                        for (OUT item : paneResult) {
+                            if (item instanceof TupleCarStops) {
+                                TupleCarStops tcs = (TupleCarStops) item;
+                                String key = tcs.getKey();
+                                int count = tcs.getStops();
+                                keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
+                            }
+                        }
+                        hasValidPanes = true;
+                    }
+                }
+            }
+
+            List<OUT> finalSlidingWinResult = new LinkedList<>();
+            for (Map.Entry<String, Integer> entry : keyToCount.entrySet()) {
+                finalSlidingWinResult.add((OUT) new TupleCarStops(
+                    earliestWinLeftBoundary, 
+                    entry.getKey(), 
+                    entry.getValue(), 
+                    t.getStimulus()));
+            }
+
+            logger.debug("finalSlidingWinResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + WS) + "]: " + finalSlidingWinResult);
+            if (!finalSlidingWinResult.isEmpty()) {
+                result = finalSlidingWinResult;
+            }
+
+            earliestWinLeftBoundary += WA;
         }
 
         // // check if a new sliding window has started
