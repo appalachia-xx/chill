@@ -48,9 +48,9 @@ public class TupleCarStops extends BaseRichTuple {
     return getTimestamp() + "," + key + "," + stops;
   }
 
-  public TupleCarStops withUpdatedTimestamp (long newTime) {
-    return new TupleCarStops(newTime, this.key, this.stops, this.getStimulus());
-  }
+  // public TupleCarStops withUpdatedTimestamp (long newTime) {
+  //   return new TupleCarStops(newTime, this.key, this.stops, this.getStimulus());
+  // }
 
   // public TupleCarStops withUpdateStimulus (long newStimulus) {
   //   return new TupleCarStops(this.getTimestamp(), this.key, this.stops, newStimulus);
