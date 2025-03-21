@@ -50,3 +50,59 @@
 - ws_list=(60 30) # [1, 3, 2] h 
 - rate_list=(1000 2500 5000 5000 8000 10000) # t/s
 - pane_list=("nopane" "pane")
+
+# exp4
+- duration_list=(120000) # ms
+- wa_list=(7 5 3) # sec
+- ws_list=(30 13) # sec 
+- rate_list=(10000 8000 6000 3000 1000) # t/s
+- pane_list=("pane" "nopane")
+
+# exp5
+- duration_list=(300000) # ms
+- wa_list=(120 180 420) # sec
+- ws_list=(480 1200) # sec 
+- rate_list=(5000 10000 50000 100000 200000) # t/s
+- pane_list=("nopane" "pane")
+
+# exp6 
+- didn't run this, (for normal case) since the 'stimulus' is the time of the latest tuple in the same sliding window, which makes the normal case has a lot of advantages in terms of calculating latency; (for pane-based case) while the 'stimulus' is that of the latest tuple in the same pane, which will have the worse 'stimulus' value when getting the latency for each sliding window!
+1. rewrite almost all the logics of pane and sliding windows (1f76d12)
+2. avoid IllegalArgumentException (28bac85)
+3. settings
+    - duration_list=(300000) # ms
+    - wa_list=(120 180 420) # sec 2,3,7 min
+    - ws_list=(480 1200) # sec 4,20 min
+    - rate_list=(5000 10000 20000 33000 50000) # t/s
+    - pane_list=("nopane" "pane")
+
+# exp7 (change the logic)
+1. once the pane has passed, then return the aggregted results of this pane to the downward operators, to make sure each key is just processed only once by the aggregate, which fits the principle of the pane-based case.
+2. settings
+- duration_list=(60000) # ms, 1min
+- wa_list=(60 180 420) # sec 1,3,7 min
+- ws_list=(1480 1200) # sec 4,20 min
+- wa_list=(3 5 7) # sec
+- ws_list=(13 30) # sec
+- rate_list=(5000 10000 20000 33000 50000) # t/s
+- pane_list=("nopane" "pane")
+  
+## exp7-1
+- duration_list=(300000) #ms, 5min
+- wa_list=(3 5 7) # sec
+- ws_list=(13 30) # sec 
+- rate_list=(5000 10000 20000 33000 50000) # t/s
+- pane_list=("nopane" "pane")
+
+# exp8 (change the logic)
+1. the pane-based is working now I think (6a7b795)
+   - aggregate the result for each key in each pane;
+   - merge the counts for the aggregateion with the same key but in different panes for each sliding window;
+2. settings
+- duration_list=(60000) # ms
+- wa_list=(3 5 7) # sec
+- ws_list=(13 30) # sec 
+- wa_list=(60 180 420) # sec 1,3,7 min
+- ws_list=(480 1200) # sec 4,20 min
+- rate_list=(5000 10000 20000 33000 50000) # t/s
+- pane_list=("pane" "nopane")
