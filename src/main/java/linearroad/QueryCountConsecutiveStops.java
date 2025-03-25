@@ -3,7 +3,12 @@ package linearroad;
 import java.io.File;
 import java.io.IOException;
 import java.io.PrintStream;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.stream.Collectors;
 import java.io.OutputStream;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.apache.commons.cli.CommandLine;
 import org.apache.commons.cli.CommandLineParser;
@@ -11,6 +16,8 @@ import org.apache.commons.cli.DefaultParser;
 import org.apache.commons.cli.Option;
 import org.apache.commons.cli.Options;
 import org.apache.commons.cli.ParseException;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 
 import common.metrics.Metrics;
 import common.util.Util;
@@ -24,13 +31,19 @@ import query.Query;
 import woost.WoostAggregate;
 import woost.WoostAggregateWithPane;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 public class QueryCountConsecutiveStops {
     private static final Logger logger = LogManager.getLogger(QueryCountConsecutiveStops.class);
-    public static void main(String[] args) throws ParseException, IOException {
 
+    // for (wa, ws) pair
+    static class WindowParam {
+        public long wa, ws;
+        public WindowParam(long wa, long ws) {
+            this.wa = wa;
+            this.ws = ws;
+        }
+    }
+
+    public static void main(String[] args) throws ParseException, IOException {
         logger.debug("Starting the application ... ");
 
         Options options = new Options();
@@ -45,20 +58,41 @@ public class QueryCountConsecutiveStops {
         options.addOption("o", "outputFile", true, "File to output tuples");
         options.addOption("t", "injectorType", true, "Type of injector");
         options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
+        options.addOption("p", "period", true, "Interval in ms for switching wa/ws");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
+
         String reportFolder = cmd.getOptionValue("s");
         String inputFile = cmd.getOptionValue("i");
         boolean paneEnabled = Boolean.parseBoolean(cmd.getOptionValue("e", "false"));
         // long paneBased = Long.parseLong(cmd.getOptionValue("d", String.valueOf(Long.MAX_VALUE)));
         long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
-        long wa = Long.parseLong(cmd.getOptionValue("wa"));
-        long ws = Long.parseLong(cmd.getOptionValue("ws"));
+        long interval = Long.parseLong(cmd.getOptionValue("p"));
+        // long wa = Long.parseLong(cmd.getOptionValue("wa"));
+        // long ws = Long.parseLong(cmd.getOptionValue("ws"));
         String outPath = cmd.getOptionValue("o", "");
         boolean writeOut = outPath.equals("") ? false : true;
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
+
+        List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
+
+        if (waList.isEmpty() || wsList.isEmpty()) {
+            throw new IllegalArgumentException("wa and ws lists cannot be empty!");
+        }
+
+        // initialize and generate all combinations of (wa, ws)
+        List<WindowParam> paramCombos = new ArrayList<>();
+        for (long wa: waList) {
+            for (long ws: wsList) {
+                paramCombos.add(new WindowParam(wa, ws));
+            }
+        }
+
+        // use the first combo for initial config
+        WindowParam initialParam = paramCombos.remove(0);
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
@@ -66,18 +100,16 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
 
+        AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;
-
         if (paneEnabled) {
-            agg = q.addOperator(new WoostAggregateWithPane<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
-                    new WindowCountStops()));
-        } else {
-            agg = q.addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
-                    new WindowCountStops()));
+            agg = q.addOperator(new WoostAggregateWithPane<>(
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowCountStops()));
+            logger.debug("initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+            aggRef.set(agg);
         }
 
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
-
             @Override
             public void accept(TupleCarStops arg0) {
             }
@@ -86,9 +118,27 @@ public class QueryCountConsecutiveStops {
 
         q.connect(s, agg).connect(agg, o1);
 
+        // reconfig thread to switch w/ws periodically
+        Thread reconfigThread = new Thread(() -> {
+            for (WindowParam param: paramCombos) {
+                try {
+                    Thread.sleep(interval);
+               } catch (InterruptedException e) {
+                break;
+               }
+               Operator<TupleInput, TupleCarStops> op = aggRef.get();
+               if (op instanceof WoostAggregateWithPane) {
+                ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
+               }
+            }
+        });
+
         q.activate();
+        reconfigThread.start();
         Util.sleep(experimentLength);
         q.deActivate();
+        reconfigThread.interrupt();
     }
 
 }

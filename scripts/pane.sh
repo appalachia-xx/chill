@@ -7,10 +7,12 @@ input_file="/home/vincenzo/woost/data/input/input.txt"
 # Define lists of values
 # repetition_list=(1)
 duration_list=(300000) # ms
-wa_list=(120 180 420) # sec 2,3,7miin
-ws_list=(480 1200) # sec 4,20min
-rate_list=(5000 10000 33000 50000 100000 200000) # t/s
-pane_list=("nopane" "pane")
+# wa_list=(60 180 420) # sec 1,3,7 min
+# ws_list=(480 1200) # sec 4,20 min
+wa_list=(3 5 7) # sec
+ws_list=(13 30) # sec 
+rate_list=(5000 10000 20000 33000 50000) # t/s
+pane_list=("pane" "nopane")
 
 # Iterate over all combinations of values
 # for repetition in "${repetition_list[@]}"; do
