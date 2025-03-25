@@ -45,7 +45,7 @@ public class QueryCountConsecutiveStops {
         options.addOption("o", "outputFile", true, "File to output tuples");
         options.addOption("t", "injectorType", true, "Type of injector");
         options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
-
+        
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
         String reportFolder = cmd.getOptionValue("s");
@@ -66,12 +66,12 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
 
-        Operator<TupleInput, TupleCarStops> agg = null;
+                Operator<TupleInput, TupleCarStops> agg = null;
 
         if (paneEnabled) {
             agg = q.addOperator(new WoostAggregateWithPane<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
                     new WindowCountStops()));
-        } else {
+            } else {
             agg = q.addOperator(new WoostAggregate<TupleInput, TupleCarStops>("agg", 0, 1, ws, wa,
                     new WindowCountStops()));
         }
@@ -87,8 +87,8 @@ public class QueryCountConsecutiveStops {
         q.connect(s, agg).connect(agg, o1);
 
         q.activate();
-        Util.sleep(experimentLength);
+                Util.sleep(experimentLength);
         q.deActivate();
-    }
+            }
 
 }

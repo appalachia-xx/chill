@@ -57,7 +57,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             WoostTimeWindow<IN, OUT> aggregateWindow) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
         this.aggregateWindow = aggregateWindow;
-        paneWindows = new HashMap<>();
+                paneWindows = new HashMap<>();
         
         // Metrics
         paneWindowsMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindows", "count");
