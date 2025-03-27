@@ -92,7 +92,7 @@ public class QueryCountConsecutiveStops {
         }
 
         // use the first combo for initial config
-        WindowParam initialParam = paramCombos.remove(0);
+        WindowParam initialParam = paramCombos.get(0);
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
@@ -120,17 +120,26 @@ public class QueryCountConsecutiveStops {
 
         // reconfig thread to switch w/ws periodically
         Thread reconfigThread = new Thread(() -> {
-            for (WindowParam param: paramCombos) {
+            int index = 0;
+            boolean skipFirst = true; // skip the first switch for the initial wa/ws 
+            while(true) {
                 try {
                     Thread.sleep(interval);
-               } catch (InterruptedException e) {
-                break;
-               }
-               Operator<TupleInput, TupleCarStops> op = aggRef.get();
-               if (op instanceof WoostAggregateWithPane) {
-                ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
-               }
+                } catch (InterruptedException e) {
+                    break;
+                }
+                WindowParam param = paramCombos.get(index);
+                if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
+                    logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
+                } else {
+                    Operator<TupleInput, TupleCarStops> op = aggRef.get();
+                    if (op instanceof WoostAggregateWithPane) {
+                        ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
+                    }
+                }
+                skipFirst = false;
+                index = (index + 1) % paramCombos.size();
             }
         });
 
