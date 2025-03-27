@@ -116,3 +116,24 @@
 - ws_list=(480 1200) # sec 4,20 min
 - rate_list=(5000 10000 20000 33000 50000) # t/s
 - pane_list=("pane" "nopane")
+
+# exp9
+1. change the wa/ws during the running and each wa/ws runs for a same specific interval/time
+2. settings
+    - duration_list=(60000) # ms
+    - interval=(10000) #ms
+    - wa_list=(3 5 7) # sec
+    - ws_list=(13 30) # sec
+    - wa_list=(60 180 420) # sec 1,3,7 min
+    - ws_list=(480 1200) # sec 4,20 min
+    - rate_list=(5000 10000 20000 33000 50000) # t/s
+
+## exp9-1
+1. settings
+- duration_list=(360000) # ms 6min
+- interval=(60000) # ms 1min
+- wa_list=(3 5 7) # sec
+- ws_list=(13 30) # sec
+- wa_list=(60 180 420) # sec 1,3,7 min
+- ws_list=(480 1200) # sec 4,20 min
+- rate_list=(5000 10000 20000 33000 50000) # t/s
