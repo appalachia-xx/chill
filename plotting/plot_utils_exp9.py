@@ -110,7 +110,10 @@ def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
     for i in range(len(metrics), len(axes)):
         fig.delaxes(axes[i])
 
-    axes[-1].set_xlabel("timestamp")
+    for col in range(cols):
+        index = (rows - 1) * cols + col
+        if index < len(axes):
+            axes[index].set_xlabel("timestamp")
 
     fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), fontsize="small", bbox_to_anchor=(0.5, 0.92))
     plt.subplots_adjust(wspace=0, hspace=0)
