@@ -78,7 +78,7 @@ def plot_metrics_by_rate(base_path, colors, wa_values, ws_values, injection_rate
                     
                     # plot valid data (line)
                     nopane_valid_data = nopane_data[nopane_data["value"] != -1]
-                    line, = nopane_ax.plot(nopane_valid_data["ts"], nopane_valid_data["value"], label=f"{rate}", color=colors[rate_idx], linestyle='-')
+                    line, = nopane_ax.plot(nopane_valid_data["ts"], nopane_valid_data["value"], label=f"{rate}", color=colors[rate_idx], linestyle='--')
                     # plot -1 as hollow circles at the bottom of each subplot
                     nopane_invalid_data = nopane_data[nopane_data["value"] == -1]
                     nopane_ax.scatter(nopane_invalid_data["ts"], [0]*len(nopane_invalid_data), facecolors='none', edgecolors=colors[rate_idx], marker='o')
