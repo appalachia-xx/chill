@@ -6,20 +6,19 @@ input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
 duration_list=(5000) # ms
-interval=(100) #ms
+interval=(500) #ms
 wa_list=(3 5 7) # sec
 ws_list=(13 30) # sec
-rate_list=(5000)
-# rate_list=(5000 10000 20000 33000 50000) # t/s
-# pane_list=("pane" "nopane")
+nanoSleep_list=(200000 100000 50000 40000 25000) # rate=(5000 10000 20000 25000 40000) # t/s
 
 wa=$(IFS=, ; echo "${wa_list[*]}")
 ws=$(IFS=, ; echo "${ws_list[*]}")
 
 # Iterate over all combinations of values
 for duration in "${duration_list[@]}"; do
-    for rate in "${rate_list[@]}"; do
+    for nanoSleep in "${nanoSleep_list[@]}"; do
         # Define id variable with concatenation of values
+        rate=$((1000000000/nanoSleep))
         id1="${duration}/${wa}/${ws}/${rate}"
         target_folder="${base_folder}/${id1}"
 
@@ -38,7 +37,7 @@ for duration in "${duration_list[@]}"; do
                 -wa ${wa} \
                 -ws ${ws} \
                 -t FIXEDRATE \
-                -n ${rate}"
+                -n ${nanoSleep}"
 
         log_file="${target_folder}/output.log"                
         echo "starting experiment for ${id1} (pane)"
