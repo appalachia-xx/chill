@@ -104,7 +104,7 @@
 - ws_list=(13 30) # sec 
 - wa_list=(60 180 420) # sec 1,3,7 min
 - ws_list=(480 1200) # sec 4,20 min
-- rate_list=(5000 10000 20000 33000 50000) # t/s
+- rate_list=(5000 10000 20000 25000 40000) # t/s
 - pane_list=("pane" "nopane")
 
 # exp8-1
@@ -114,7 +114,7 @@
 - ws_list=(13 30) # sec 
 - wa_list=(60 180 420) # sec 1,3,7 min
 - ws_list=(480 1200) # sec 4,20 min
-- rate_list=(5000 10000 20000 33000 50000) # t/s
+- rate_list=(5000 10000 20000 25000 40000) # t/s
 - pane_list=("pane" "nopane")
 
 # exp9
@@ -126,7 +126,7 @@
     - ws_list=(13 30) # sec
     - wa_list=(60 180 420) # sec 1,3,7 min
     - ws_list=(480 1200) # sec 4,20 min
-    - rate_list=(5000 10000 20000 33000 50000) # t/s
+    - rate_list=(5000 10000 20000 25000 40000) # t/s
 
 ## exp9-1
 1. settings
@@ -136,4 +136,4 @@
 - ws_list=(13 30) # sec
 - wa_list=(60 180 420) # sec 1,3,7 min
 - ws_list=(480 1200) # sec 4,20 min
-- rate_list=(5000 10000 20000 33000 50000) # t/s
+- rate_list=(5000 10000 20000 25000 40000) # t/s
