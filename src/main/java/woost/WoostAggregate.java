@@ -28,12 +28,12 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
-    private TimeMetric executionTimeMetric;
-    private TimeMetric executionRatioTimeMetric;
+    // private TimeMetric executionTimeMetric;
+    // private TimeMetric executionRatioTimeMetric;
 
-    private static long totalExecutionTime = 0; // save total execution time
-    private static long executionCount = 0; // save number of executions
-    private static long avgExecutionTime = 1; // default value to avoid division by 0
+    // private static long totalExecutionTime = 0; // save total execution time
+    // private static long executionCount = 0; // save number of executions
+    // private static long avgExecutionTime = 1; // default value to avoid division by 0
 
     public WoostAggregate(
             String id,
@@ -50,8 +50,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
-        executionTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executiontime", "average");
-        executionRatioTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executionratio", "ratio");
+        // executionTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executiontime", "average");
+        // executionRatioTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executionratio", "ratio");
 
     }
 
@@ -62,8 +62,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
-        executionTimeMetric.enable();
-        executionRatioTimeMetric.enable();
+        // executionTimeMetric.enable();
+        // executionRatioTimeMetric.enable();
     }
 
     // disable all the metrics when the operator stops execution
@@ -74,8 +74,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
-        executionTimeMetric.disable();
-        executionRatioTimeMetric.disable();
+        // executionTimeMetric.disable();
+        // executionRatioTimeMetric.disable();
     }
 
     // Iterators, entries and wins
@@ -90,7 +90,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
     public List<OUT> processTupleIn1(IN t) {
         // logger.debug("Entering processTupleIn1 () with tuple: " + t);
-        long startTime = System.nanoTime(); // starting execution time tracking
+        // long startTime = System.nanoTime(); // starting execution time tracking
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -164,30 +164,30 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         earliestWinLeftBoundary = tL;
         // logger.debug("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
 
-        long endTime = System.nanoTime();
-        long elapsedTime = (endTime - startTime); // nanoseconds
+        // long endTime = System.nanoTime();
+        // long elapsedTime = (endTime - startTime); // nanoseconds
 
-        // update execution time stats
-        synchronized (WoostAggregate.class){ // ensure thread safety
-            totalExecutionTime += elapsedTime;
-            executionCount++;
-            avgExecutionTime = (long) ((totalExecutionTime / executionCount) / 1000000); // covert ms to nanoseconds
-        }
+        // // update execution time stats
+        // synchronized (WoostAggregate.class){ // ensure thread safety
+        //     totalExecutionTime += elapsedTime;
+        //     executionCount++;
+        //     avgExecutionTime = (long) ((totalExecutionTime / executionCount) / 1000000); // covert ms to nanoseconds
+        // }
 
         // Update metrics
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
         windowsMetric.record(windowsChange);
-        executionTimeMetric.record(elapsedTime);
-        executionRatioTimeMetric.record(100);
+        // executionTimeMetric.record(elapsedTime);
+        // executionRatioTimeMetric.record(100);
 
         logger.debug("returned result: " + result);
         return result;
     }
 
-    public static long getAvgExecutionTime() {
-        return avgExecutionTime;
-    }
+    // public static long getAvgExecutionTime() {
+    //     return avgExecutionTime;
+    // }
 
 }

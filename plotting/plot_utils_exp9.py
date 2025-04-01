@@ -61,11 +61,11 @@ import matplotlib.lines as mlines
 def plot_metrics_by_rate_one_column(base_path, colors, injection_rates):
     metrics = ["latency.average", "memory.size", "outrate.rate", "throughput.rate", "tuples.count"]
     y_labels = {
-        "latency.average": "latency (ms)",
+        "latency.average": "latency (s)",
         "memory.size": "memory (MB)",
-        "outrate.rate": "outrate (t/s)",
-        "throughput.rate": "throughput (t/s)",
-        "tuples.count": "tuples"
+        "outrate.rate": "outrate ($10^3$ t/s)",
+        "throughput.rate": "throughput ($10^3$ t/s)",
+        "tuples.count": "tuples ($10^3$)"
     }
     num_metrics = len(metrics)
 
@@ -76,10 +76,11 @@ def plot_metrics_by_rate_one_column(base_path, colors, injection_rates):
     
     legend_handles = []
     legend_labels = []
-    invalid_legend = False
+    # invalid_legend = False
 
     for row_idx, metric in enumerate(metrics):
         ax = axes[row_idx]
+        values = []
     
         for rate_idx, rate in enumerate(injection_rates):
             metric_path = os.path.join(base_path, str(rate), f"{metric}.csv")
@@ -89,34 +90,41 @@ def plot_metrics_by_rate_one_column(base_path, colors, injection_rates):
                 data["ts"] = range(len(data))
                 if metric == "memory.size":
                     data["value"] /= 1024 * 1024 # convert bytes to MB
+                if metric in ["latency.average", "outrate.rate", "throughput.rate", "tuples.count"]:
+                    data["value"] /= 1000 # convert to 10^3
                 # plot valid data (line)
                 valid_data = data[data["value"] != -1]
+                values.extend(valid_data["value"].tolist())
                 line, = ax.plot(valid_data["ts"], valid_data["value"], label=f"{rate}", color=colors[rate_idx], linestyle='-')
                 # plot -1 as hollow circles at the bottom of each subplot
-                invalid_data = data[data["value"] == -1]
-                ax.scatter(invalid_data["ts"], [0]*len(invalid_data), facecolors='none', edgecolors=colors[rate_idx], marker='o')
+                # invalid_data = data[data["value"] == -1]
+                # ax.scatter(invalid_data["ts"], [0]*len(invalid_data), facecolors='none', edgecolors=colors[rate_idx], marker='o')
 
                 if row_idx == 0:
                     legend_handles.append(line)
-                    legend_labels.append(f"{rate} t/s")
-                    if len(invalid_data) > 0 and row_idx == 0:
-                        invalid_legend = mlines.Line2D(
-                            [], [], 
-                            color=colors[rate_idx],
-                            marker='o',
-                            linestyle='None',
-                            markerfacecolor='none'
-                        )
-                        legend_handles.append(invalid_legend)
-                        legend_labels.append("(missing value) -1")
-                        invalid_legend = True
+                    legend_labels.append(f"{rate // 1000} $10^3$ t/s")
+                    # if len(invalid_data) > 0 and row_idx == 0:
+                    #     invalid_legend = mlines.Line2D(
+                    #         [], [], 
+                    #         color=colors[rate_idx],
+                    #         marker='o',
+                    #         linestyle='None',
+                    #         markerfacecolor='none'
+                    #     )
+                    #     legend_handles.append(invalid_legend)
+                    #     legend_labels.append("(missing value) -1")
+                    #     invalid_legend = True
         
         ax.set_ylabel(y_labels[metric])
         ax.yaxis.set_label_coords(-0.1, 0.5)
-        ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
-        ax.ticklabel_format(style='sci', axis='y', scilimits=(0,0))
+        # ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
+        # ax.ticklabel_format(style='sci', axis='y', scilimits=(0,0))
 
     axes[-1].set_xlabel("timestamp")
+
+    max_y = max(values) if values else 0
+    common_ylim = (0, max_y * 1.2)
+    ax.set_ylim(common_ylim)
 
     fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), fontsize="small", bbox_to_anchor=(0.5, 0.92))
     plt.subplots_adjust(wspace=0, hspace=0)
@@ -197,11 +205,11 @@ def plot_metrics_by_rate_one_column(base_path, colors, injection_rates):
 def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
     metrics = ["latency.average", "memory.size", "outrate.rate", "throughput.rate", "tuples.count"]
     y_labels = {
-        "latency.average": "latency (ms)",
+        "latency.average": "latency (s)",
         "memory.size": "memory (MB)",
-        "outrate.rate": "outrate (t/s)",
-        "throughput.rate": "throughput (t/s)",
-        "tuples.count": "tuples"
+        "outrate.rate": "outrate ($10^3$ t/s)",
+        "throughput.rate": "throughput ($10^3$ t/s)",
+        "tuples.count": "tuples ($10^3$)"
     }
     num_metrics = len(metrics)
     cols = 2
@@ -215,10 +223,11 @@ def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
     
     legend_handles = []
     legend_labels = []
-    invalid_legend = False
+    # invalid_legend = False
 
     for row_idx, metric in enumerate(metrics):
         ax = axes[row_idx]
+        values = []
     
         for rate_idx, rate in enumerate(injection_rates):
             metric_path = os.path.join(base_path, str(rate), f"{metric}.csv")
@@ -228,27 +237,30 @@ def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
                 data["ts"] = range(len(data))
                 if metric == "memory.size":
                     data["value"] /= 1024 * 1024 # convert bytes to MB
+                if metric in ["latency.average", "outrate.rate", "throughput.rate", "tuples.count"]:
+                    data["value"] /= 1000 # convert to 10^3
                 # plot valid data (line)
                 valid_data = data[data["value"] != -1]
+                values.extend(valid_data["value"].tolist())
                 line, = ax.plot(valid_data["ts"], valid_data["value"], label=f"{rate}", color=colors[rate_idx], linestyle='-')
                 # plot -1 as hollow circles at the bottom of each subplot
-                invalid_data = data[data["value"] == -1]
-                ax.scatter(invalid_data["ts"], [0]*len(invalid_data), facecolors='none', edgecolors=colors[rate_idx], marker='o')
+                # invalid_data = data[data["value"] == -1]
+                # ax.scatter(invalid_data["ts"], [0]*len(invalid_data), facecolors='none', edgecolors=colors[rate_idx], marker='o')
 
                 if row_idx == 0:
                     legend_handles.append(line)
-                    legend_labels.append(f"{rate} t/s")
-                    if len(invalid_data) > 0 and row_idx == 0:
-                        invalid_legend = mlines.Line2D(
-                            [], [], 
-                            color=colors[rate_idx],
-                            marker='o',
-                            linestyle='None',
-                            markerfacecolor='none'
-                        )
-                        legend_handles.append(invalid_legend)
-                        legend_labels.append("(missing value) -1")
-                        invalid_legend = True
+                    legend_labels.append(f"{rate // 1000} $10^3$ t/s")
+                    # if len(invalid_data) > 0 and row_idx == 0:
+                    #     invalid_legend = mlines.Line2D(
+                    #         [], [], 
+                    #         color=colors[rate_idx],
+                    #         marker='o',
+                    #         linestyle='None',
+                    #         markerfacecolor='none'
+                    #     )
+                    #     legend_handles.append(invalid_legend)
+                    #     legend_labels.append("(missing value) -1")
+                    #     invalid_legend = True
                 
                 if row_idx % 2 == 1: # second column in each row
                     ax.yaxis.tick_right()
@@ -257,8 +269,8 @@ def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
                     ax.yaxis.set_label_coords(-0.1, 0.5)
 
                 ax.set_ylabel(y_labels[metric])
-                ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
-                ax.ticklabel_format(style='sci', axis='y', scilimits=(0,0))
+                # ax.yaxis.set_major_formatter(mticker.ScalarFormatter(useMathText=True))
+                # ax.ticklabel_format(style='sci', axis='y', scilimits=(0,0))
     
     # hide unused subplots if any
     for i in range(len(metrics), len(axes)):
@@ -269,7 +281,11 @@ def plot_metrics_by_rate_several_columns(base_path, colors, injection_rates):
         if index < len(axes):
             axes[index].set_xlabel("timestamp")
 
-    fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), fontsize="small", bbox_to_anchor=(0.5, 0.92))
+    max_y = max(values) if values else 0
+    common_ylim = (0, max_y * 1.2)
+    ax.set_ylim(common_ylim)
+
+    fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), bbox_to_anchor=(0.5, 0.93))
     plt.subplots_adjust(wspace=0, hspace=0)
 
     wa_ws = os.path.normpath(base_path).split(os.sep)[-2:]
