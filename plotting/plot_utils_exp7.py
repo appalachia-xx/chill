@@ -1,4 +1,5 @@
 import os
+import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mticker
@@ -151,3 +152,133 @@ def plot_metrics_by_rate(base_path, colors, wa_values, ws_values, injection_rate
 
     fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), bbox_to_anchor=(0.5, 0.93))
     plt.subplots_adjust(wspace=0, hspace=0)
+
+
+import plotly.graph_objs as go
+from plotly.subplots import make_subplots
+
+def plot_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injection_rates):
+    metrics = ["latency.average", "memory.size", "outrate.rate", "throughput.rate", "tuples.count"]
+    y_labels = {
+        "latency.average": "latency (s)",
+        "memory.size": "memory (MB)",
+        "outrate.rate": "outrate (10³ t/s)",
+        "throughput.rate": "throughput (10³ t/s)",
+        "tuples.count": "tuples (10³)"
+    }
+
+    # get global_max_y for each metric
+    global_max_y = {metric: float("-inf") for metric in metrics}
+    data_dict = {}
+
+    for wa in wa_values:
+        for ws in ws_values:
+            for rate in injection_rates:
+                for metric in metrics:
+                    for pane_type in ["pane", "nopane"]:
+                        path = os.path.join(base_path, f"{wa}/{ws}/{rate}/{pane_type}/{metric}.csv")
+                        if os.path.exists(path):
+                            data = pd.read_csv(path, names=["ts", "value"])
+                            data["value"] = data["value"].replace(-1, np.nan) # replace -1 with nan
+                            data["ts"] = range(len(data))
+                            if metric == "memory.size":
+                                data["value"] /= 1024 * 1024
+                            elif metric in ["latency.average", "outrate.rate", "throughput.rate", "tuples.count"]:
+                                data["value"] /= 1000
+                            key = (wa, ws, rate, pane_type, metric)
+                            data_dict[key] = data
+                            if not data.empty:
+                                global_max_y[metric] = max(global_max_y[metric], data["value"].max())
+
+    # plot
+    num_metrics = len(metrics)
+    combinations = [(wa, ws) for wa in wa_values for ws in ws_values]
+    num_cols = len(combinations)
+    fig = make_subplots(
+        rows=num_metrics * 2,
+        cols=num_cols,
+        shared_xaxes=True,
+        shared_yaxes='rows',
+        vertical_spacing=0,
+        horizontal_spacing=0,
+        subplot_titles=[f"({wa}, {ws})" if i < len(combinations) else "" for i, (wa, ws) in enumerate(combinations * num_metrics)]
+    )
+
+    # plot
+    show_legends = set()
+    for rate_idx, rate in enumerate(injection_rates):
+            for col_idx, (wa, ws) in enumerate(combinations):
+                for row_idx, metric in enumerate(metrics):
+                    for pane_type, dash, offset in [("pane", "solid", 1), ("nopane", "dash", 2)]:
+                        key = (wa, ws, rate, pane_type, metric)
+                        if key in data_dict:
+                            data = data_dict[key]
+                            legend_key = (rate, pane_type)
+                            showlegend = legend_key not in show_legends
+                            if showlegend:
+                                show_legends.add(legend_key)
+                            fig.add_trace(
+                                go.Scatter(
+                                    x=data["ts"],
+                                    y=data["value"],
+                                    mode='lines',
+                                    name=f"{rate // 1000}·10³ t/s ({pane_type})" if showlegend else None,
+                                    line=dict(color=colors[rate_idx % len(colors)], dash=dash),
+                                    legendgroup=f"{pane_type}-{rate}",
+                                    legendgrouptitle_text=None,
+                                    showlegend=showlegend,
+                                    connectgaps=True
+                                ),
+                                row=row_idx * 2 + offset,
+                                col=col_idx + 1
+                            )
+    
+    # set y-limits and labels
+    for row_idx, metric in enumerate(metrics):
+        max_y = global_max_y[metric] * 1.05 if global_max_y[metric] > 0 else 1
+        for col in range(num_cols):
+            fig.update_yaxes(range=[0, max_y], row=row_idx * 2 + 1, col=col + 1)
+            fig.update_yaxes(range=[0, max_y], row=row_idx * 2 + 2, col=col + 1)
+
+        y_pos = 1 - ((row_idx + 0.5) / num_metrics)
+
+        fig.add_annotation(
+            text=y_labels[metric],
+            xref="paper",
+            yref="paper",
+            x=-0.01, # left
+            y=y_pos, # in the middle of two subplots
+            showarrow=False,
+            textangle=-90, # show vertically
+            font=dict(size=12),
+            xanchor="right",
+            yanchor="middle"
+        )
+
+        # fig.update_yaxes(
+        #     title_text=y_labels[metric],
+        #     row=row_idx * 2 + 2,
+        #     col=1,
+        #     title_standoff=10
+        #     )
+
+    fig.update_layout(
+        height=500 * num_metrics,
+        width=700 * num_cols,
+        hovermode="x unified",
+        margin=dict(l=80, r=10, t=40, b=10),
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.02,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=12),
+            traceorder="grouped",
+        )
+    )
+
+    output_html_path = os.path.join(base_path, "metrics_plot.html")
+    fig.write_html(output_html_path)
+    print(f"saved html to: {output_html_path}")
+    fig.show()
