@@ -14,9 +14,30 @@ def plot_metrics_by_rate(base_path, colors, wa_values, ws_values, injection_rate
         "throughput.rate": "throughput ($10^3$ t/s)",
         "tuples.count": "tuples ($10^3$)"
     }
+
+    # find the global max_y for each metric across all (wa, ws) to set the y limits
+    global_max_y = {metric: float("-inf") for metric in metrics}
+
+    for wa in wa_values:
+        for ws in ws_values:
+            for metric in metrics:
+                for rate in injection_rates:
+                    for pane_type in ["pane", "nopane"]:
+                        file_path = os.path.join(base_path, f"{wa}/{ws}/{rate}/{pane_type}/{metric}.csv")
+                        if os.path.exists(file_path):
+                            data = pd.read_csv(file_path, names=["ts", "value"])
+                            data = data[data["value"] != -1]
+                            if metric == "memory.size":
+                                data["value"] /= 1024 * 1024 # convert bytes to MB
+                            elif metric in ["latency.average", "outrate.rate", "throughput.rate", "tuples.count"]:
+                                data["value"] /= 1000 # convert to 10^3
+                            if not data.empty:
+                                max_val = data["value"].max()
+                                global_max_y[metric] = max(global_max_y[metric], max_val)
+
+    # plot
     num_metrics = len(metrics)
     num_combinations = len(wa_values) * len(ws_values)
-
     fig, axes = plt.subplots(num_metrics * 2, num_combinations, figsize=(7 * num_combinations, 5 * num_metrics), sharex=True, sharey = 'row')
 
     if num_combinations == 1:
@@ -122,14 +143,11 @@ def plot_metrics_by_rate(base_path, colors, wa_values, ws_values, injection_rate
                 pane_ax.set_xlabel("timestamp")
                 nopane_ax.set_xlabel("timestamp")
             
-            # pane_max = pane_valid_data["value"].max() if not pane_valid_data.empty else 0
-            # nopane_max = nopane_valid_data["value"].max() if not nopane_valid_data.empty else 0
-            max_y = max(pane_values + nopane_values) if (pane_values or nopane_values) else 1
-            commom_ylim = (0, max_y * 1.2)
-            pane_ax.set_ylim(commom_ylim)
-            nopane_ax.set_ylim(commom_ylim)
-            
+            max_y = global_max_y[metric] if global_max_y[metric] > 0 else 1
+            # print(f"{metric} - max_y: {max_y}")
+            common_ylim = (0, max_y * 1.05)
+            pane_ax.set_ylim(common_ylim)
+            nopane_ax.set_ylim(common_ylim)
 
     fig.legend(legend_handles, legend_labels, loc="upper center", ncol=len(injection_rates), bbox_to_anchor=(0.5, 0.93))
-    
     plt.subplots_adjust(wspace=0, hspace=0)
