@@ -157,7 +157,7 @@ def plot_metrics_by_rate(base_path, colors, wa_values, ws_values, injection_rate
 import plotly.graph_objs as go
 from plotly.subplots import make_subplots
 
-def plot_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injection_rates):
+def plot_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injection_rates, html_path):
     metrics = ["latency.average", "memory.size", "outrate.rate", "throughput.rate", "tuples.count"]
     y_labels = {
         "latency.average": "latency (s)",
@@ -278,7 +278,7 @@ def plot_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injecti
         )
     )
 
-    output_html_path = os.path.join(base_path, "metrics_plot.html")
+    output_html_path = os.path.join(base_path, html_path)
     fig.write_html(output_html_path)
     print(f"saved html to: {output_html_path}")
     fig.show()
