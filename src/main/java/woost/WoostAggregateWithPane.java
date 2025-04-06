@@ -381,7 +381,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     private void ensurePaneTSInitialized (long ts, long slidingWinStart) {
         if (!paneTimeStampsMap.containsKey(slidingWinStart)) {
             getPaneST(ts, slidingWinStart);
-            logger.debug("re-get the getPaneSt after siwtchTriggered's cleaning");
+            logger.debug("re-get the getPaneST after siwtchTriggered's cleaning");
         }
     }
 
