@@ -282,3 +282,154 @@ def plot_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injecti
     fig.write_html(output_html_path)
     print(f"saved html to: {output_html_path}")
     fig.show()
+
+
+def plot_average_metrics_by_rate_plotly(base_path, colors, wa_values, ws_values, injection_rates, html_path):
+    metrics = ["latency.average", "memory.size", "outrate.rate", "throughput.rate", "tuples.count"]
+    y_labels = {
+        "latency.average": "latency (s)",
+        "memory.size": "memory (MB)",
+        "outrate.rate": "outrate (10³ t/s)",
+        "throughput.rate": "throughput (10³ t/s)",
+        "tuples.count": "tuples (10³)"
+    }
+
+    combinations = [(wa, ws) for wa in wa_values for ws in ws_values]
+    num_metrics = len(metrics)
+    num_cols = len(combinations)
+
+    # get the average for each metric and summarize into the data_summary
+    data_summary = {
+        (wa, ws): {
+            metric: {"pane": [], "nopane": []} for metric in metrics
+        } for wa in wa_values for ws in ws_values
+    }
+
+    for wa in wa_values:
+        for ws in ws_values:
+            for rate in injection_rates:
+                for metric in metrics:
+                    for pane_type in ["pane", "nopane"]:
+                        path = os.path.join(base_path, f"{wa}/{ws}/{rate}/{pane_type}/{metric}.csv")
+                        if os.path.exists(path):
+                            values = pd.read_csv(path, names=["ts", "value"])["value"].to_numpy()
+                            if len(values) >= 10:
+                                trimmed_values = values[int(len(values) * 0.1) : int(len(values) * 0.9)]
+                                trimmed_values = trimmed_values[trimmed_values != -1]
+                                if metric == "memory.size":
+                                    trimmed_values = trimmed_values.astype(float) / (1024 * 1024)
+                                elif metric in ["latency.average", "outrate.rate", "throughput.rate", "tuples.count"]:
+                                    trimmed_values = trimmed_values.astype(float) / 1000
+                                if len(trimmed_values) > 0:
+                                    average_trimmed_values = trimmed_values.mean()
+                                    data_summary[(wa, ws)][metric][pane_type].append((rate, average_trimmed_values))
+
+    # make subplots
+    fig = make_subplots(
+        rows = num_metrics,
+        cols = num_cols,
+        shared_xaxes = False,
+        shared_yaxes = "rows",
+        horizontal_spacing = 0,
+        vertical_spacing = 0,
+        subplot_titles=[f"({wa}, {ws})" if i < len(combinations) else "" for i, (wa, ws) in enumerate(combinations * num_metrics)]
+    )
+
+    # add data
+    for col_idx, (wa, ws) in enumerate(combinations):
+        for row_idx, metric in enumerate(metrics):
+            for pane_type, dash, color_idx in [("pane", "solid", 0), ("nopane", "dash", 1)]:
+                data_points = sorted(data_summary[(wa, ws)][metric][pane_type])
+                if data_points:
+                    x_vals, y_vals = zip(*data_points)
+                    fig.add_trace(
+                        go.Scatter(
+                            x = list(x_vals),
+                            y = list(y_vals),
+                            mode = "lines + markers",
+                            name = f"{pane_type}",
+                            line = dict(color = colors[color_idx], dash = dash),
+                            legendgroup = pane_type,
+                            showlegend = (col_idx == 0 and row_idx == 0) # show the legend only once
+                        ),
+                        row = row_idx + 1,
+                        col = col_idx + 1
+                    )
+    
+    # add annotation to make the y labels show in the middle of the y axis
+    # for row_idx, metric in enumerate(metrics):
+    #     y_pos = 1 - ((row_idx + 0.5) / num_metrics)
+    #     fig.add_annotation(
+    #         text = y_labels[metric],
+    #         xref = "paper",
+    #         yref = "paper",
+    #         x = -0.04,
+    #         y = y_pos,
+    #         showarrow=False,
+    #         textangle=-90, # show vertically
+    #         font=dict(size=12),
+    #         xanchor="right",
+    #         yanchor="middle"
+    #     )
+    
+    # y_labels: only show in the left of the first column
+    for row_idx, metric in enumerate(metrics):
+        fig.update_yaxes(
+            title_text = y_labels[metric],
+            row = row_idx + 1,
+            col = 1,
+            title_standoff = 10
+        )
+    
+    # x_laebls: hide non-bottom row's x ticks
+    for row in range(1, num_metrics):
+        for col in range(num_cols):
+            fig.update_xaxes(showticklabels = False, row = row, col = col + 1)
+    
+    # add the x axix label in the middle below the last row
+    fig.add_annotation(
+        text = "input rate (t/s)",
+        xref = "paper",
+        yref = "paper",
+        x = 0.5,
+        y = -0.015,
+        showarrow = False,
+        font = dict(size=12),
+        xanchor = "center",
+        yanchor = "top"
+    )
+
+    # set the x tick: default ticks + injection_rates
+    default_ticks = list(range(0, max(injection_rates) + 10000, 10000))
+    merged_ticks = sorted(default_ticks + injection_rates)
+    tick_text = [f"{tick // 1000}k" for tick in merged_ticks]
+
+    for row in range(1, num_metrics + 1):
+        for col in range(1, num_cols + 1):
+            fig.update_xaxes(
+                tickvals = merged_ticks,
+                ticktext = tick_text,
+                row = row,
+                col = col
+            )
+
+    fig.update_layout(
+        height = 400 * num_metrics,
+        width = 500 * num_cols,
+        hovermode = "x unified",
+        margin = dict(l=80, r=10, t=40, b=80),
+        legend = dict(
+            orientation = "h",
+            yanchor = "bottom",
+            y = 1.02,
+            xanchor="center",
+            x=0.5,
+            font=dict(size=12),
+            traceorder="grouped",
+        )
+    )
+
+    output_html_path = os.path.join(base_path, html_path)
+    fig.write_html(output_html_path)
+    print(f"saved html to: {output_html_path}")
+    fig.show()

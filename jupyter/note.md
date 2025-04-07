@@ -107,7 +107,7 @@
 - rate_list=(5000 10000 20000 25000 40000) # t/s
 - pane_list=("pane" "nopane")
 
-# exp8-1
+## exp8-1
 1. settings
 - duration_list=(300000) # ms, 5min
 - wa_list=(3 5 7) # sec
@@ -116,6 +116,15 @@
 - ws_list=(480 1200) # sec 4,20 min
 - rate_list=(5000 10000 20000 25000 40000) # t/s
 - pane_list=("pane" "nopane")
+
+## exp8-2
+1. since the car report data every 30 seconds in Linear Road usecase, the results will be no difference if ws < 30s
+- duration_list=(300000) # ms, 5min
+- wa_list=(7 13 20) # sec
+- ws_list=(30 60) # sec
+- nanoSleep_list=(200000 100000 50000 40000 25000) # rate=(5000 10000 20000 25000 40000) # t/s
+- pane_list=("nopane" "pane")
+
 
 # exp9
 1. change the wa/ws during the running and each wa/ws runs for a same specific interval/time
