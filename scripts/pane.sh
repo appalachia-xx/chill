@@ -9,8 +9,10 @@ input_file="/home/vincenzo/woost/data/input/input.txt"
 duration_list=(300000) # ms
 # wa_list=(3 5 7) # sec
 # ws_list=(13 30) # sec
-wa_list=(60 180 420) # sec 2,3,7 miin
-ws_list=(480 1200) # sec 4,20 min
+wa_list=(7 13 20) # sec
+ws_list=(30 60) # sec
+# wa_list=(60 180 420) # sec 2,3,7 miin
+# ws_list=(480 1200) # sec 4,20 min
 nanoSleep_list=(200000 100000 50000 40000 25000) # rate=(5000 10000 20000 25000 40000) # t/s
 pane_list=("nopane" "pane")
 
