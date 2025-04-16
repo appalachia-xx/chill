@@ -5,7 +5,7 @@ base_folder="/home/jingyu/chill/data/output"
 input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
-duration_list=(1000) # ms
+duration_list=(10000) # ms
 interval=(100) #ms
 wa_list=(3 5 7) # sec
 ws_list=(13 30) # sec
@@ -46,6 +46,7 @@ for duration in "${duration_list[@]}"; do
         mvn exec:java -Dexec.mainClass="linearroad.QueryCountConsecutiveStops" \
                         -Dexec.args="${args}" \
                         -Dexec.redirectOutput=true >> "$log_file" 2>&1
+        wait
     done
 done
 echo "all experiments are done"
