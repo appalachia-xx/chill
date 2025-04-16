@@ -146,3 +146,11 @@
 - wa_list=(60 180 420) # sec 1,3,7 min
 - ws_list=(480 1200) # sec 4,20 min
 - rate_list=(5000 10000 20000 25000 40000) # t/s
+  
+# exp10
+1. rewind to the beginning for reading tuples once reaching the end of file
+   - maybe only for the FIXEDRATE, since the injection rate is not related to the event time;
+   - (REALRATE) `result.getTimestamp()` may be less than the previous ts, causing the error for the system because of the ts is backward?
+2. change the interval of changing wa/ws combo to event time not wallclock time
+   - update the `latestEventTime` once the tuple reaching and being processed by the sink
+   - the ts for several tuples from the same window has the same ts, so the increase in event time is not continuou. But the condition triggering the update of wa/ws is `latestEventTime >= lastEventTime + 100`, which means it may not be strict to change the wa/ws combo every in `interval` ms, since the `currentEventTime` is not incremented by 1 each time.

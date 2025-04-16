@@ -114,7 +114,7 @@ public class QueryCountConsecutiveStops {
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
             @Override
             public void accept(TupleCarStops tcs) {
-                latestEventTime.set(tcs.getTimestamp()); // update event time when processing every tuple
+                latestEventTime.set(tcs.getTimestamp()); // update event time when processing every tuple in the sink
             }
 
         }, writeOut, outPath));
@@ -130,6 +130,7 @@ public class QueryCountConsecutiveStops {
             try {
                 while (!Thread.currentThread().isInterrupted()) {
                     long currentEventTime = latestEventTime.get();
+                    logger.debug("current event time: " +currentEventTime + ", waiting for: " + (lastEventTime + interval));
                     if (currentEventTime >= (lastEventTime + interval)) {
                         lastEventTime = currentEventTime;
     
