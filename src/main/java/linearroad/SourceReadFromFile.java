@@ -83,11 +83,16 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         switch (type) {
             case FIXEDRATE:
                 while (System.nanoTime() - lastSendNano < nanoSleep) {
+                    // busy wait
                 }
                 lastSendNano = System.nanoTime();
                 break;
             case REALRATE:
+                // firstInvocationTs; system time when sending the tuple in the first place
+                // firstTupleTs: event ts for the first tuple
+                // result.getTimestamp(): event ts for the current tuple
                 while ((System.currentTimeMillis() - firstInvocationTs) < (result.getTimestamp()-firstTupleTs)*1000) {
+                    // busy wait
                 }
                 break;
             default:
@@ -100,7 +105,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
     private String readNextLine() {
         if (reader == null) {
-            LOGGER.warn("BufferdReader is not initialized. File might be misssing");
+            LOGGER.warn("BufferdReader is not initialized. File might be misssing.");
             done = true;
             return null;
         }
@@ -110,11 +115,13 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             nextLine = reader.readLine();
             // logger.debug("Read line from file: " + nextLine);
             if (nextLine == null) {
-                LOGGER.warn("End of file reached.");
-                done = true;
-                // reader.close(); // close ol BufferdReader
-                // reader = new BufferedReader(new FileReader(path)); // reopen the file
-                // nextLine = reader.readLine(); // re-read the first line
+                // LOGGER.warn("End of file reached.");
+                // done = true;
+                // only suitable for the FIXEDRATE
+                logger.info("End of the file reached. Rewinding to the beginning...");
+                reader.close(); // close ol BufferdReader
+                reader = new BufferedReader(new FileReader(path)); // reopen the file
+                nextLine = reader.readLine(); // re-read the first line
             }
         } catch (IOException e) {
             LOGGER.warn("Text Source failed to read", e);
