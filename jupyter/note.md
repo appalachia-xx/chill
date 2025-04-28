@@ -154,3 +154,11 @@
 2. change the interval of changing wa/ws combo to event time not wallclock time
    - update the `latestEventTime` once the tuple reaching and being processed by the sink
    - the ts for several tuples from the same window has the same ts, so the increase in event time is not continuou. But the condition triggering the update of wa/ws is `latestEventTime >= lastEventTime + 100`, which means it may not be strict to change the wa/ws combo every in `interval` ms, since the `currentEventTime` is not incremented by 1 each time.
+3. settings
+   - duration_list=(360000) # ms - 6min
+   - interval=(30000) # ms
+   - wa_list=(7 13 20) # sec
+   - ws_list=(30 60) # sec
+   - wa_list=(60 180 420) # sec 1,3,7 min
+   - ws_list=(480 1200) # sec 4,20 min
+   - nanoSleep_list=(200000 100000 50000 40000 25000) # rate=(5000 10000 20000 25000 40000) # t/s
