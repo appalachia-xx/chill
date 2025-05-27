@@ -39,6 +39,10 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long lastSendNano = 0;
     private long nanoSleep;
 
+    private long lastEmittedWMTS = -1;
+    private long watermarkInterval = 5; // 200ms in wallclock
+    private long maxEventTime = -1;
+
     public Logger logger = LogManager.getLogger();
 
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep) {
@@ -66,11 +70,13 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         }
 
         TupleInput result = TupleInput.fromReading(t);
-
         if (result == null) {
             return null;
         }
-
+        // update maxEventTime
+        if (result.getTimestamp() > maxEventTime) {
+            maxEventTime = result.getTimestamp();
+        }
         // logger.debug("Source emitted tuple: " + result);
 
         if (firstInvocationTs == -1) {
@@ -98,8 +104,16 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             default:
                 break;
         }
+
         throughputMetric.record(1);
 
+        // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
+        if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
+            TupleInput watermark = TupleInput.newWatermark(maxEventTime);
+            lastEmittedWMTS = System.currentTimeMillis();
+            logger.info("Source emitted watermark: " + watermark.getTimestamp());
+            return watermark;
+        }
         return result;
     }
 

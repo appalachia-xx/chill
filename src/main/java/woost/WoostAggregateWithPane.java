@@ -19,6 +19,7 @@ import common.tuple.RichTuple;
 import component.operator.in1.aggregate.BaseKeyExtractor;
 import component.operator.in1.aggregate.TimeAggregate;
 import linearroad.TupleCarStops;
+import linearroad.TupleInput;
 import linearroad.WindowCountStops;
 import query.LiebreContext;
 
@@ -39,6 +40,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
     private long earliestWinLeftBoundary = -1;
     private long lastPaneStart = -1;
+    private long watermarkEarliestWinLeftBoundary = -1;
 
     private Metric paneWindowsMetric;
     private Metric tuplesMetric;
@@ -130,6 +132,52 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         List<OUT> paneAggregatedResult = new LinkedList<>();
         Map<Long, List<OUT>> paneResultMap = new HashMap<>();
 
+        if (t instanceof TupleInput && ((TupleInput) t).isWatermark()) {
+            long watermark = t.getTimestamp();
+            logger.info("(" + currentWA + ", " + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestWinLeftBoundary);
+
+            if (watermarkEarliestWinLeftBoundary == -1) {
+                watermarkEarliestWinLeftBoundary = getEarliestWinStartTS(watermark);
+            }
+
+            while (watermarkEarliestWinLeftBoundary + currentWS <= watermark) {
+                Map<String, Integer> keyToCount = new HashMap<>();
+    
+                for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
+                    long paneST = entry.getKey();
+                    if (paneST >= watermarkEarliestWinLeftBoundary && paneST < (watermarkEarliestWinLeftBoundary + currentWS)) {
+                        List<OUT> paneResult = entry.getValue();
+                        if (paneResult != null && !paneResult.isEmpty()) {
+                            for (OUT item : paneResult) {
+                                if (item instanceof TupleCarStops) {
+                                    TupleCarStops tcs = (TupleCarStops) item;
+                                    String key = tcs.getKey();
+                                    int count = tcs.getStops();
+                                    keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
+                                }
+                            }
+                        }
+                    }
+                }
+    
+                List<OUT> finalSlidingWinResult = new LinkedList<>();
+                for (Map.Entry<String, Integer> entry : keyToCount.entrySet()) {
+                    finalSlidingWinResult.add((OUT) new TupleCarStops(
+                        watermarkEarliestWinLeftBoundary, 
+                        entry.getKey(), 
+                        entry.getValue(), 
+                        t.getStimulus()));
+                }
+    
+                logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestWinLeftBoundary + ", " + (watermarkEarliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                if (!finalSlidingWinResult.isEmpty()) {
+                    result = finalSlidingWinResult;
+                }
+                watermarkEarliestWinLeftBoundary += currentWA;
+            }
+            return result;
+        }
+
         if (switchTriggered) {
             logger.debug("window combo switch trigger, finalize previous sliding window early");
             Map<String, Integer> keyToCount = new HashMap<>();
@@ -170,8 +218,9 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             switchTriggered = false;
             logger.debug("switchTriiggered has changed to: " + switchTriggered);
             earliestWinLeftBoundary = getEarliestWinStartTS(t.getTimestamp());
+            watermarkEarliestWinLeftBoundary = -1;
             lastPaneStart = -1;
-            logger.debug("(in switchTriggered) lastPaneStart: " + lastPaneStart + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
+            logger.debug("(in switchTriggered) lastPaneStart: " + lastPaneStart + ", watermarkEarliestWinLeftBoundary: " + watermarkEarliestWinLeftBoundary + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
             logger.debug("returned finalized early/short window result: " + result);
             return result;
         }
@@ -192,7 +241,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                 String key = entry.getKey();
                 logger.debug("processing key: " + key);
                 WoostTimeWindow<IN, OUT> pastPane = entry.getValue();
-                logger.debug("processing pane/window" + pastPane);
+                logger.debug("processing pane/window: " + pastPane);
                 
                 pastPane.setLatestStimulus(t.getStimulus());
                 OUT paneResultPerKey = pastPane.getAggregatedResult();
@@ -236,42 +285,42 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             logger.debug("updated lastPaneStart: " + lastPaneStart);
         }
 
-        while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart && earliestWinLeftBoundary < getEarliestWinStartTS(latestTimestamp)) {
-            Map<String, Integer> keyToCount = new HashMap<>();
+        // while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart && earliestWinLeftBoundary < getEarliestWinStartTS(latestTimestamp)) {
+        //     Map<String, Integer> keyToCount = new HashMap<>();
 
-            for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
-                long paneST = entry.getKey();
-                if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + currentWS)) {
-                    List<OUT> paneResult = entry.getValue();
-                    if (paneResult != null && !paneResult.isEmpty()) {
-                        for (OUT item : paneResult) {
-                            if (item instanceof TupleCarStops) {
-                                TupleCarStops tcs = (TupleCarStops) item;
-                                String key = tcs.getKey();
-                                int count = tcs.getStops();
-                                keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
-                            }
-                        }
-                    }
-                }
-            }
+        //     for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
+        //         long paneST = entry.getKey();
+        //         if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + currentWS)) {
+        //             List<OUT> paneResult = entry.getValue();
+        //             if (paneResult != null && !paneResult.isEmpty()) {
+        //                 for (OUT item : paneResult) {
+        //                     if (item instanceof TupleCarStops) {
+        //                         TupleCarStops tcs = (TupleCarStops) item;
+        //                         String key = tcs.getKey();
+        //                         int count = tcs.getStops();
+        //                         keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
+        //                     }
+        //                 }
+        //             }
+        //         }
+        //     }
 
-            List<OUT> finalSlidingWinResult = new LinkedList<>();
-            for (Map.Entry<String, Integer> entry : keyToCount.entrySet()) {
-                finalSlidingWinResult.add((OUT) new TupleCarStops(
-                    earliestWinLeftBoundary, 
-                    entry.getKey(), 
-                    entry.getValue(), 
-                    t.getStimulus()));
-            }
+        //     List<OUT> finalSlidingWinResult = new LinkedList<>();
+        //     for (Map.Entry<String, Integer> entry : keyToCount.entrySet()) {
+        //         finalSlidingWinResult.add((OUT) new TupleCarStops(
+        //             earliestWinLeftBoundary, 
+        //             entry.getKey(), 
+        //             entry.getValue(), 
+        //             t.getStimulus()));
+        //     }
 
-            logger.debug("finalSlidingWinResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
-            if (!finalSlidingWinResult.isEmpty()) {
-                result = finalSlidingWinResult;
-            }
+        //     logger.debug("finalSlidingWinResult [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+        //     if (!finalSlidingWinResult.isEmpty()) {
+        //         result = finalSlidingWinResult;
+        //     }
 
-            earliestWinLeftBoundary += currentWA;
-        }
+        //     earliestWinLeftBoundary += currentWA;
+        // }
 
         String k = keyExtractor.getKey(t);
         // logger.debug("extracted key: " + k);

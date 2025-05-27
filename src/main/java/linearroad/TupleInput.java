@@ -46,6 +46,14 @@ public class TupleInput implements RichTuple, Serializable {
     }
   }
 
+  public static TupleInput newWatermark(long eventtime) {
+    TupleInput wm = new TupleInput();
+    wm.setType(-1);
+    wm.setVid(-1);
+    wm.setTimestamp(eventtime);
+    return wm;
+  }
+
   protected TupleInput(String[] readings) {
     this(Integer
         .valueOf(readings[0]), Long.valueOf(readings[1]),
@@ -181,12 +189,20 @@ public class TupleInput implements RichTuple, Serializable {
     return this.timestamp;
   }
 
+  public void setTimestamp(long timestamp) {
+    this.timestamp = timestamp;
+  }
+
   public java.lang.String getKey() {
     return this.key;
   }
 
   public long getStimulus() {
     return this.stimulus;
+  }
+
+  public boolean isWatermark() {
+    return this.type == -1; // make the watermark's 'type' is -1
   }
 
 }
