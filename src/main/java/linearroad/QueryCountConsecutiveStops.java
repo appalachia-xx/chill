@@ -76,8 +76,8 @@ public class QueryCountConsecutiveStops {
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
 
-        AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
-        AtomicReference<Long> latestEventTime = new AtomicReference<>(0L); // record the latest event time
+        // AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
+        // AtomicReference<Long> latestEventTime = new AtomicReference<>(0L); // record the latest event time
 
         List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
         List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
@@ -103,7 +103,9 @@ public class QueryCountConsecutiveStops {
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
 
+        AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;
+
         if (paneEnabled) {
             agg = q.addOperator(new WoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowCountStops()));
@@ -113,8 +115,10 @@ public class QueryCountConsecutiveStops {
 
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
             @Override
-            public void accept(TupleCarStops tcs) {
-                latestEventTime.set(tcs.getTimestamp()); // update event time when processing every tuple in the sink
+            // public void accept(TupleCarStops tcs) {
+            //     latestEventTime.set(tcs.getTimestamp()); // update event time when processing every tuple in the sink
+            // }
+            public void accept(TupleCarStops arg0) {
             }
 
         }, writeOut, outPath));
@@ -125,54 +129,54 @@ public class QueryCountConsecutiveStops {
         Thread reconfigThread = new Thread(() -> {
             int index = 0;
             boolean skipFirst = true; // skip the first switch for the initial wa/ws 
-            long lastEventTime = 0;
             
-            try {
-                while (!Thread.currentThread().isInterrupted()) {
-                    long currentEventTime = latestEventTime.get();
-                    logger.debug("current event time: " +currentEventTime + ", waiting for: " + (lastEventTime + interval));
-                    if (currentEventTime >= (lastEventTime + interval)) {
-                        lastEventTime = currentEventTime;
+            // long lastEventTime = 0;
+            // try {
+            //     while (!Thread.currentThread().isInterrupted()) {
+            //         long currentEventTime = latestEventTime.get();
+            //         logger.debug("current event time: " +currentEventTime + ", waiting for: " + (lastEventTime + interval));
+            //         if (currentEventTime >= (lastEventTime + interval)) {
+            //             lastEventTime = currentEventTime;
     
-                        WindowParam param = paramCombos.get(index);
-                        if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
-                            logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws + " at event time " + currentEventTime);
-                        } else {
-                            Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                            if (op instanceof WoostAggregateWithPane) {
-                                ((WoostAggregateWithPane<TupleInput,TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                                logger.debug("switched wa/ws to " + param.wa + "/" + param.ws + " at event time " + currentEventTime);
-                            }
-                        }
-                        skipFirst = false;
-                        index = (index + 1) % paramCombos.size();
-                    }
-                    Thread.sleep(10); // small sleep to avoid busy waiting
-                }
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt(); // preserve interrupt status
-                logger.debug("reconfiguration thread interrupted and terminating.");
-            }
-
-            // while(true) {
-            //     try {
-            //         Thread.sleep(interval);
-            //     } catch (InterruptedException e) {
-            //         break;
-            //     }
-            //     WindowParam param = paramCombos.get(index);
-            //     if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
-            //         logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
-            //     } else {
-            //         Operator<TupleInput, TupleCarStops> op = aggRef.get();
-            //         if (op instanceof WoostAggregateWithPane) {
-            //             ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-            //             logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
+            //             WindowParam param = paramCombos.get(index);
+            //             if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
+            //                 logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws + " at event time " + currentEventTime);
+            //             } else {
+            //                 Operator<TupleInput, TupleCarStops> op = aggRef.get();
+            //                 if (op instanceof WoostAggregateWithPane) {
+            //                     ((WoostAggregateWithPane<TupleInput,TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+            //                     logger.debug("switched wa/ws to " + param.wa + "/" + param.ws + " at event time " + currentEventTime);
+            //                 }
+            //             }
+            //             skipFirst = false;
+            //             index = (index + 1) % paramCombos.size();
             //         }
+            //         Thread.sleep(10); // small sleep to avoid busy waiting
             //     }
-            //     skipFirst = false;
-            //     index = (index + 1) % paramCombos.size();
+            // } catch (InterruptedException e) {
+            //     Thread.currentThread().interrupt(); // preserve interrupt status
+            //     logger.debug("reconfiguration thread interrupted and terminating.");
             // }
+
+            while(true) {
+                try {
+                    Thread.sleep(interval);
+                } catch (InterruptedException e) {
+                    break;
+                }
+                WindowParam param = paramCombos.get(index);
+                if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
+                    logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
+                } else {
+                    Operator<TupleInput, TupleCarStops> op = aggRef.get();
+                    if (op instanceof WoostAggregateWithPane) {
+                        ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
+                    }
+                }
+                skipFirst = false;
+                index = (index + 1) % paramCombos.size();
+            }
         });
 
         q.activate();
@@ -180,7 +184,7 @@ public class QueryCountConsecutiveStops {
         Util.sleep(experimentLength);
         q.deActivate();
         reconfigThread.interrupt();
-        reconfigThread.join(); // ensure main thread waits for the child thread to finish before exiting
+        // reconfigThread.join(); // ensure main thread waits for the child thread to finish before exiting
     }
 
 }

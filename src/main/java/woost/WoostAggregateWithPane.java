@@ -41,12 +41,9 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     private long lastPaneStart = -1;
 
     private Metric paneWindowsMetric;
-    // private Metric slidingWindowMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
-    // private TimeMetric executionTimeMetric;
-    // private TimeMetric executionRatioTimeMetric;
 
     private volatile long currentWS;
     private volatile long currentWA;
@@ -66,16 +63,12 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         this.aggregateWindow = aggregateWindow;
         this.currentWS = super.WS;
         this.currentWA = super.WA;
-        // paneWindows = new HashMap<>();
         
         // Metrics
         paneWindowsMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindows", "count");
-        // slidingWindowMetric = LiebreContext.userMetrics().newAverageMetric("slidingWindows", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
-        // executionTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executiontime", "average");
-        // executionRatioTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executionratio", "ratio");
     }
 
     public synchronized void setWindowParams (long ws, long wa) {
@@ -89,10 +82,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         paneWindows.clear(); // stop collecting tuples into old panes
         paneTimeStampsMap.clear(); // clear old pane patterns
         logger.debug("clear all states after switch: paneWindows, globalPaneResults, paneTimeStmapsMap");
-
-        // synchronized(globalPaneResults) {
-        //     globalPaneResults.clear();
-        // }
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -108,24 +97,18 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     public void enable() {
         super.enable();
         paneWindowsMetric.enable();
-        // slidingWindowMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
-        // executionTimeMetric.enable();
-        // executionRatioTimeMetric.enable();
     }
 
     @Override
     public void disable() {
         super.disable();
         paneWindowsMetric.disable();
-        // slidingWindowMetric.enable();
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
-        // executionTimeMetric.disable();
-        // executionRatioTimeMetric.disable();
     }
 
     // statistics updates
@@ -134,7 +117,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
     long compressions;
     long tuplesChange;
     long paneWindowsChange;
-    // long slidingWindowChange;
 
     public List<OUT> processTupleIn1(IN t) {
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
@@ -232,31 +214,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             for (String k: keysToRemove) {
                 paneWindows.remove(k);
             }
-            // for (Iterator<Map.Entry<String, WoostTimeWindow<IN, OUT>>> it = paneWindows.entrySet().iterator(); it.hasNext(); ) {
-            //     Entry<String, WoostTimeWindow<IN, OUT>> entry = it.next();
-            //     String key = entry.getKey();
-            //     logger.debug("processing key: " + key);
-            //     WoostTimeWindow<IN, OUT> pastPane = entry.getValue();
-            //     logger.debug("processing pane/window: " + pastPane);
-                
-            //     pastPane.setLatestStimulus(t.getStimulus());
-            //     OUT paneResultPerKey = pastPane.getAggregatedResult();
-            //     if (paneResultPerKey != null) {
-            //         paneAggregatedResult.add(paneResultPerKey);
-            //     }
-
-            //     tuplesChange -= pastPane.getNumberOfTuples();
-            //     memoryChange -= pastPane.getSizeInBytes();
-            //     pastPane.slideTo(paneStartTime);
-            //     tuplesChange += pastPane.getNumberOfTuples();
-            //     memoryChange += pastPane.getSizeInBytes();
-
-            //     if (pastPane.isEmpty()) {
-            //         it.remove();
-            //         paneWindowsChange--;
-            //         logger.debug("removed empty window for key: " + key);
-            //     }
-            // }
             // logger.debug("result for the pane [" + lastPaneStart + ", " + paneStartTime + "): " + paneAggregatedResult);
             if (!paneAggregatedResult.isEmpty()) {
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
@@ -277,14 +234,10 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             ensurePaneTSInitialized(t.getTimestamp(), slidingWinStart);
             lastPaneStart = getNextPaneST(lastPaneStart, slidingWinStart);
             logger.debug("updated lastPaneStart: " + lastPaneStart);
-            // result = paneAggregatedResult;
-            // logger.debug("returned result: " + result);
-            // return result;
         }
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart && earliestWinLeftBoundary < getEarliestWinStartTS(latestTimestamp)) {
             Map<String, Integer> keyToCount = new HashMap<>();
-            boolean hasValidPanes = false;
 
             for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
                 long paneST = entry.getKey();
@@ -299,7 +252,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
                                 keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
                             }
                         }
-                        hasValidPanes = true;
                     }
                 }
             }
