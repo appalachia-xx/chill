@@ -51,6 +51,7 @@ public class TupleInput implements RichTuple, Serializable {
     wm.setType(-1);
     wm.setVid(-1);
     wm.setTimestamp(eventtime);
+    wm.stimulus = System.currentTimeMillis();
     return wm;
   }
 
