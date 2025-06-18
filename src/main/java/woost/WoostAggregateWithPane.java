@@ -199,7 +199,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             });
             
             for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-                // long stimulus = t.getStimulus() > 0 ? t.getStimulus() : System.currentTimeMillis();
                 result.add((OUT) new TupleCarStops(
                     earliestWinLeftBoundary,
                     entry.getKey(),
