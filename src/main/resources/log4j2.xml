@@ -25,16 +25,19 @@
         <Logger name="linearroad.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
-        <Logger name="woost.WoostAggregate" level="debug" additivity="false" includeLocation="true">
-            <AppenderRef ref="Console" />
-        </Logger>
-        <Logger name="woost.WoostAggregateWithPane" level="debug" additivity="false" includeLocation="true">
-            <AppenderRef ref="Console" />
-        </Logger>
         <Logger name="linearroad.WindowCountStops" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
         <Logger name="linearroad.SinkLogAndLatency" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="util.RestartPanePatternGenerator" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="woost.WoostAggregate" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="woost.WoostAggregateWithPane" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
         <Logger name="org.apache.kafka" level="WARN"/>

@@ -25,6 +25,8 @@ import query.LiebreContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import util.RestartPanePatternGenerator;
+
 @SuppressWarnings("unchecked")
 public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
 
@@ -311,8 +313,8 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
 
     private long getPaneST(long ts, long slidingWinStart) {
         if (!paneTimeStampsMap.containsKey(slidingWinStart)) {
-            panePattern = generatePanePattern(slidingWinStart);
-            logger.debug("panePattern for window [" + slidingWinStart + ", " + (slidingWinStart + currentWS) + "): " + panePattern);
+            panePattern = RestartPanePatternGenerator.generatePanePattern(slidingWinStart, currentWA, currentWS);
+            // logger.debug("panePattern for window [" + slidingWinStart + ", " + (slidingWinStart + currentWS) + "): " + panePattern);
 
             List<Long> paneTimeStamps = new ArrayList<>();
             long paneStart = slidingWinStart;
@@ -341,39 +343,6 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
             getPaneST(ts, slidingWinStart);
             logger.debug("re-get the getPaneST after siwtchTriggered's cleaning");
         }
-    }
-
-    private List<Long> generatePanePattern (long earliestWinLeftBoundary) {
-        long quotient = currentWS / currentWA;
-        long remainder = currentWS % currentWA;
-        List<Long> panePattern = new LinkedList<>();
-        // determine which sliding window the 'earliestWinLeftBoundary' belongs to
-        long slidingWinIndex = earliestWinLeftBoundary / currentWA;
-        long patternSum = 0;
-
-        // special case: if currentWS % currentWA == 0, only repeat currentWA for "quotient" times
-        if (remainder == 0) {
-            for (int i = 0; i < quotient; i++) {
-                panePattern.add(currentWA);
-            }
-            return panePattern;
-        }
-        // determine how many WAs in the first part of the pattern
-        int waCount = (slidingWinIndex < quotient) ? (int) (quotient - slidingWinIndex) : 0;
-        // add WAs
-        for (int i = 0; i < waCount; i++) {
-            panePattern.add(currentWA);
-            patternSum += currentWA;
-        }
-        // add repeat pattern: {remainder, wa-remainder, remainder, wa-remainder, ...}
-        while (patternSum < currentWS) {
-            panePattern.add(remainder);
-            patternSum += remainder;
-            if (patternSum >= currentWS) break;
-            panePattern.add(currentWA - remainder);
-            patternSum += (currentWA - remainder);
-        }
-        return panePattern;
     }
 
     private long getNextPaneST(long paneST, long slidingWinStart) {
