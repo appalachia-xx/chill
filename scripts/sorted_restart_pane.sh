@@ -9,10 +9,10 @@ input_file="/home/vincenzo/woost/data/input/input.txt"
 # Define lists of values
 duration_list=(360000) # ms - 6min
 interval=(30000) # ms - 30s
-wa_list=(7 13 20) # sec
-ws_list=(30 60) # sec
-# wa_list=(60 180 420) # sec 1,3,7 min
-# ws_list=(480 1200) # sec 4,20 min
+# wa_list=(7 13 20) # sec
+# ws_list=(30 60) # sec
+wa_list=(90 180 270) # sec 1.5,3,4.5 min
+ws_list=(600 900) # sec 10,15 min
 nanoSleep_list=(200000 100000 50000 40000 25000) # rate=(5000 10000 20000 25000 40000) # t/s
 
 wa=$(IFS=, ; echo "${wa_list[*]}")
