@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.synthetic;
 
 import java.io.File;
 import java.io.IOException;
@@ -28,11 +28,13 @@ import component.source.Source;
 import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
+
 import woost.WoostAggregate;
 import woost.WoostAggregateWithPane;
+// import usecases.linearroad.SinkLogAndLatency;
 
-public class QueryCountConsecutiveStops {
-    private static final Logger logger = LogManager.getLogger(QueryCountConsecutiveStops.class);
+public class QuerySynthetic {
+    private static final Logger logger = LogManager.getLogger(QuerySynthetic.class);
 
     // for (wa, ws) pair
     static class WindowParam {
@@ -103,7 +105,7 @@ public class QueryCountConsecutiveStops {
 
         if (paneEnabled) {
             agg = q.addOperator(new WoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowCountStops()));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic()));
             logger.debug("initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
             aggRef.set(agg);
         }

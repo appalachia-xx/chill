@@ -19,18 +19,32 @@
         </Root>
         
         <!-- Log debug messages for a specific class -->
-        <Logger name="linearroad.QueryCountConsecutiveStops" level="debug" additivity="false" includeLocation="true">
+        <Logger name="usecases.linearroad.QueryCountConsecutiveStops" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
-        <Logger name="linearroad.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
+        <Logger name="usecases.linearroad.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
-        <Logger name="linearroad.WindowCountStops" level="debug" additivity="false" includeLocation="true">
+        <Logger name="usecases.linearroad.WindowCountStops" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
-        <Logger name="linearroad.SinkLogAndLatency" level="debug" additivity="false" includeLocation="true">
+        <Logger name="usecases.linearroad.SinkLogAndLatency" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+
+        <Logger name="usecases.synthetic.QuerySynthetic" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="usecases.synthetic.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="usecases.synthetic.WindowSynthetic" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="usecases.synthetic.SinkLogAndLatency" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+
         <Logger name="util.RestartPanePatternGenerator" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>

@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.synthetic;
 
 import java.io.FileWriter;
 import java.io.IOException;

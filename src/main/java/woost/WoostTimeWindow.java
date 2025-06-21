@@ -2,6 +2,7 @@ package woost;
 
 import common.tuple.RichTuple;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
+import java.util.List;
 
 public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> extends
         TimeWindowAddSlide<IN, OUT> {
@@ -15,5 +16,6 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
     public void setLatestStimulus(long latestStimulus);
 
     public long getLastAddedTs();
-
+    
+    List<OUT> mergeSlidingWin(List<OUT> panes, long winStart, long stimulus);
 }

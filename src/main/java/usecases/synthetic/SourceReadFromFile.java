@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.synthetic;
 
 import java.io.BufferedReader;
 import java.io.FileNotFoundException;

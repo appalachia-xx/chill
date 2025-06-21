@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.linearroad;
 
 import java.io.Serializable;
 import java.util.Objects;
@@ -6,12 +6,14 @@ import java.util.regex.Pattern;
 
 import common.tuple.RichTuple;
 
+import util.WatermarkTuple;
+
 /**
  * TODO Please notice: the right way would be to define serialyzers, not put
  * transient here, otherwise the tuple might not be usable in other
  * applications.
  */
-public class TupleInput implements RichTuple, Serializable {
+public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
 
   private long timestamp;
   private transient long stimulus;

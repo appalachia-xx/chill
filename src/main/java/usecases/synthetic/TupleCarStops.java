@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.synthetic;
 
 
 import java.util.Objects;
@@ -10,8 +10,8 @@ public class TupleCarStops extends BaseRichTuple {
   private int stops;
   // private long latestStimulus;
 
-  public TupleCarStops(long time, String key, int stops, long stimulus) {
-    super(stimulus,time,key);
+  public TupleCarStops(long time, long key, int stops, long stimulus) {
+    super(stimulus,time,String.valueOf(key));
     this.stops = stops;
   }
 

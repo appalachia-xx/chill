@@ -1,4 +1,4 @@
-package linearroad;
+package usecases.linearroad;
 
 import java.io.Serializable;
 import java.util.ArrayList;
@@ -97,36 +97,6 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         return new TupleCarStops(currentWinLeftBoundary, key, tupleCount, latestStimulus);
     }
 
-    // public <T extends TupleCarStops> List<T> combineResults(List<T> paneResults) {
-    //     if (paneResults == null || paneResults.isEmpty()) {
-    //         System.err.println("Error: combineResults() received an empty list!");
-    //         // return new LinkedList<>();
-    //         return Collections.emptyList(); // return an immutable list to avoid creating a new Linkedlist instance each time
-    //     }
-
-    //     Map<String, Integer> aggregatedCounts = new HashMap<>();
-    //     long earlistTimestamp = Long.MAX_VALUE;
-    //     long latestStimulus = 0;
-
-    //     for (T paneResult: paneResults) {
-    //         if (paneResult != null) {
-    //             String key = paneResult.getKey();
-    //             int counts = paneResult.getStops();
-    //             // logger.debug("paneResult ts: " + paneResult.getTimestamp() + ", key: " + key + ", counts: " + counts);
-    //             aggregatedCounts.put(key, aggregatedCounts.getOrDefault(key, 0) + counts);
-    //             earlistTimestamp = Math.min(earlistTimestamp, paneResult.getTimestamp());
-    //             latestStimulus = Math.max(latestStimulus, paneResult.getStimulus());
-    //         }
-    //     }
-
-    //     // List<T> mergedResults = new LinkedList<>();
-    //     List<T> mergedResults = new ArrayList<>(aggregatedCounts.size());
-    //     for (Map.Entry<String, Integer> entry : aggregatedCounts.entrySet()) {
-    //         mergedResults.add((T)new TupleCarStops(earlistTimestamp, entry.getKey(), entry.getValue(), latestStimulus));
-    //     }
-    //     return mergedResults;
-    // }
-
     @Override
     public void setKey(String key) {
         this.key = key;
@@ -168,6 +138,21 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
                 + key + ", instanceNumber=" + instanceNumber + ", parallelismDegree=" + parallelismDegree
                 + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";
+    }
+
+    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
+        Map<String, Integer> keyToCount = new HashMap<>();
+        for (TupleCarStops pane: panes) {
+            String key = pane.getKey();
+            int count = pane.getStops();
+            keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
+        }
+
+        List<TupleCarStops> merged = new ArrayList<>();
+        for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
+            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue(), stimulus));
+        }
+        return merged;
     }
 
 }
