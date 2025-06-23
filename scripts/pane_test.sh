@@ -20,7 +20,7 @@ fi
 
 # Define lists of values
 duration_list=(1000) # ms - 120s
-interval=(50) # ms - 30s
+interval=(15) # ms - 30s
 wa_list=(3 5) # sec
 ws_list=(13 30) # sec
 # wa_list=(90 180 270) # sec 1.5,3,4.5 min
@@ -53,7 +53,8 @@ for duration in "${duration_list[@]}"; do
         -wa ${wa} \
         -ws ${ws} \
         -t FIXEDRATE \
-        -n ${nanoSleep}"
+        -n ${nanoSleep} \
+        -policy ${policy}"
 
         log_file="${target_folder}/output.log"                
         echo "starting experiment for ${id1} (pane)"

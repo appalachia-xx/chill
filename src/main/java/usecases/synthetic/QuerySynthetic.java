@@ -29,9 +29,10 @@ import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
 
+import util.StrictPanePatternGenerator;
 import woost.WoostAggregate;
-import woost.WoostAggregateWithPane;
-// import usecases.linearroad.SinkLogAndLatency;
+import woost.RestartWoostAggregateWithPane;
+import woost.StrictWoostAggregateWithPane;
 
 public class QuerySynthetic {
     private static final Logger logger = LogManager.getLogger(QuerySynthetic.class);
@@ -61,6 +62,7 @@ public class QuerySynthetic {
         options.addOption("t", "injectorType", true, "Type of injector");
         options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
         options.addOption("p", "period", true, "Interval in ms for switching wa/ws");
+        options.addOption("policy", "policy", true, "Reconfiguration policy");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -75,9 +77,11 @@ public class QuerySynthetic {
         boolean writeOut = outPath.equals("") ? false : true;
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
+        String policy = cmd.getOptionValue("policy", "restart").toLowerCase();
 
         List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
         List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        long maxWS = wsList.stream().max(Long::compare).get();
 
         if (waList.isEmpty() || wsList.isEmpty()) {
             throw new IllegalArgumentException("wa and ws lists cannot be empty!");
@@ -96,6 +100,17 @@ public class QuerySynthetic {
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
+        if (policy.equals("strict")) {
+            // generate general pane pattern for all (wa, ws) pairs
+            List<int[]> wawsListForPaneGenerator = paramCombos.stream()
+            .map(p -> new int[]{(int)p.wa, (int)p.ws})
+            .collect(Collectors.toList());
+            StrictPanePatternGenerator.init(wawsListForPaneGenerator);
+            logger.debug("StrictPanePatternGenerator initialized with " + policy + " policy");
+        } else {
+            logger.debug("Skipping StrictPanePatternGenrator initialization (policy = " + policy + ")");
+        }
+
         Query q = new Query();
 
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
@@ -104,9 +119,15 @@ public class QuerySynthetic {
         Operator<TupleInput, TupleCarStops> agg = null;
 
         if (paneEnabled) {
-            agg = q.addOperator(new WoostAggregateWithPane<>(
+            if (policy.equals("strict")) {
+                agg = q.addOperator(new StrictWoostAggregateWithPane<>(
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic(), maxWS));
+                logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+            } else {
+                agg = q.addOperator(new RestartWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic()));
-            logger.debug("initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+                logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+            }
             aggRef.set(agg);
         }
 
@@ -135,9 +156,12 @@ public class QuerySynthetic {
                     logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
                 } else {
                     Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                    if (op instanceof WoostAggregateWithPane) {
-                        ((WoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("switched wa/ws to " + param.wa + "/" + param.ws);
+                    if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                    } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                     }
                 }
                 skipFirst = false;

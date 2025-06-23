@@ -20,7 +20,7 @@ public class RestartPanePatternGenerator {
             for (int i = 0; i < quotient; i++) {
                 panePattern.add(currentWA);
             }
-            logger.debug("panePattern for window [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + currentWS) + "): " + panePattern);
+            logger.debug("panePattern for window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + panePattern);
             return panePattern;
         }
         // determine how many WAs in the first part of the pattern
@@ -38,7 +38,7 @@ public class RestartPanePatternGenerator {
             panePattern.add(currentWA - remainder);
             patternSum += (currentWA - remainder);
         }
-        logger.debug("panePattern for window [" + earliestWinLeftBoundary + ", " + (earliestWinLeftBoundary + currentWS) + "): " + panePattern);
+        logger.debug("panePattern for window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + panePattern);
         return panePattern;
     }
 
@@ -64,6 +64,9 @@ public class RestartPanePatternGenerator {
         }
 
         List<Long> paneTimeStamps = paneTimeStampsMap.get(slidingWinStart);
+        if (paneTimeStamps == null) {
+            throw new IllegalStateException("paneTimeStamps are not initialized for slidingWinStart " + slidingWinStart);
+        }
 
         // find closest paneST using binarySearch
         int index = Collections.binarySearch(paneTimeStamps, ts);

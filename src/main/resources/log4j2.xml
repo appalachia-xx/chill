@@ -48,10 +48,17 @@
         <Logger name="util.RestartPanePatternGenerator" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+        <Logger name="util.StrictPanePatternGenerator" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+
         <Logger name="woost.WoostAggregate" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
-        <Logger name="woost.WoostAggregateWithPane" level="debug" additivity="false" includeLocation="true">
+        <Logger name="woost.RestartWoostAggregateWithPane" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
+        <Logger name="woost.StrictWoostAggregateWithPane" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
         <Logger name="org.apache.kafka" level="WARN"/>
