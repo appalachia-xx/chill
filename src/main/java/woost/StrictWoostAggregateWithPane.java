@@ -120,8 +120,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
     // statistics updates
     long memoryChange;
-    long decompressions;
-    long compressions;
     long tuplesChange;
     long paneWindowsChange;
 
@@ -129,7 +127,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
-        decompressions = 0;
         tuplesChange = 0;
         paneWindowsChange = 0;
         // Create result
@@ -144,6 +141,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             paneTimeStampsMap,
             loggedSlidingWinStarts);
         logger.debug("paneStartTime: " + paneStartTime);
+
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
             List<String> keysToRemove = new ArrayList<>();
@@ -159,11 +157,15 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     paneAggregatedResult.add(paneResultPerKey);
                 }
 
+                logger.debug("(processing the pane) the size before slideTo - pastPane.getNumberOfTuples(): " + pastPane.getNumberOfTuples() + ", pastPane.getSizeInBytes(): " + pastPane.getSizeInBytes());
                 tuplesChange -= pastPane.getNumberOfTuples();
                 memoryChange -= pastPane.getSizeInBytes();
+                logger.debug("(processing the pane) the size before slideTo - tuplesChange: " + tuplesChange + ", memoryChange: " + memoryChange);
                 pastPane.slideTo(paneStartTime);
                 tuplesChange += pastPane.getNumberOfTuples();
                 memoryChange += pastPane.getSizeInBytes();
+                logger.debug("(processing the pane) the size after slideTo - pastPane.getNumberOfTuples(): " + pastPane.getNumberOfTuples() + ", pastPane.getSizeInBytes(): " + pastPane.getSizeInBytes());
+                logger.debug("(processing the pane) the size after slideTo - tuplesChange: " + tuplesChange + ", memoryChange: " + memoryChange);
 
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
@@ -286,9 +288,12 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             paneWindowsChange++;
         }
         memoryChange -= paneWindows.get(k).getSizeInBytes();
+        logger.debug("(injecting the tuple into the pane) the size before injection - memoryChange: " + memoryChange);
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes();
+        logger.debug("(injecting the tuple into the pane) the size after injection - memoryChange: " + memoryChange);
         tuplesChange++;
+        logger.debug("(injecting the tuple into the pane) the size after injection - tuplesChange: " + tuplesChange);
 
         earliestWinLeftBoundary = slidingWinStart;
         logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);

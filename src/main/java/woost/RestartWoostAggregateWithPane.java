@@ -110,8 +110,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
     // statistics updates
     long memoryChange;
-    long decompressions;
-    long compressions;
     long tuplesChange;
     long paneWindowsChange;
 
@@ -119,7 +117,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
-        decompressions = 0;
         tuplesChange = 0;
         paneWindowsChange = 0;
         // Create result

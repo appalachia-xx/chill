@@ -40,7 +40,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long nanoSleep;
 
     private long lastEmittedWMTS = -1;
-    private long watermarkInterval = 5; // 200ms in wallclock
+    private long watermarkInterval = 5; // ms
     private long maxEventTime = -1;
 
     public Logger logger = LogManager.getLogger();
