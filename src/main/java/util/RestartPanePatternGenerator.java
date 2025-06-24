@@ -7,7 +7,11 @@ import org.apache.logging.log4j.Logger;
 public class RestartPanePatternGenerator {
         public static final Logger logger = LogManager.getLogger();
 
-        public static List<Long> generatePanePattern (long earliestWinLeftBoundary, long currentWA, long currentWS) {
+    public static List<Long> generatePanePattern (
+        long earliestWinLeftBoundary, 
+        long currentWA, 
+        long currentWS
+        ) {
         long quotient = currentWS / currentWA;
         long remainder = currentWS % currentWA;
         List<Long> panePattern = new LinkedList<>();

@@ -19,8 +19,8 @@ else
 fi
 
 # Define lists of values
-duration_list=(1000) # ms - 120s
-interval=(15) # ms - 30s
+duration_list=(60000) # ms - 120s
+interval=(30000) # ms - 30s
 wa_list=(3 5) # sec
 ws_list=(13 30) # sec
 # wa_list=(90 180 270) # sec 1.5,3,4.5 min

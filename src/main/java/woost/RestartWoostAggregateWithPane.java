@@ -78,7 +78,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // clear old states
         paneWindows.clear(); // stop collecting tuples into old panes
         // paneTimeStampsMap.clear(); // clear old pane patterns
-        logger.debug("clear states after switch: paneWindows, globalPaneResults, paneTimeStmapsMap");
+        logger.debug("clear states after switch: paneWindows");
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -126,13 +126,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         List<OUT> result = new LinkedList<>();
         List<OUT> paneAggregatedResult = new LinkedList<>();
         Map<Long, List<OUT>> paneResultMap = new HashMap<>();
-
-        RestartPanePatternGenerator.ensurePaneTSInitialized(
-            t.getTimestamp(), 
-            getEarliestWinStartTS(t.getTimestamp()), 
-            currentWA, 
-            currentWS, 
-            paneTimeStampsMap);
 
         long paneStartTime = RestartPanePatternGenerator.getPaneST(
             t.getTimestamp(), 
@@ -191,13 +184,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 watermarkEarliestWinLeftBoundary = getEarliestWinStartTS(watermark);
                 logger.debug("initialize the watermarkEarliesBoundary to " + watermarkEarliestWinLeftBoundary);
             }
-
-            // RestartPanePatternGenerator.ensurePaneTSInitialized(
-            //     watermark,
-            //     getEarliestWinStartTS(watermark), 
-            //     currentWA,
-            //     currentWS, 
-            //     paneTimeStampsMap);
 
             if (lastPaneStart != -1) {
                 while (watermarkEarliestWinLeftBoundary + currentWS < watermark) {
@@ -300,6 +286,19 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // lastPaneStart = paneStartTime;
         earliestWinLeftBoundary = slidingWinStart;
         logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+                // remove the results ousides the cleanupThread
+        long cleanupThreshold = earliestWinLeftBoundary - currentWS;
+        if (cleanupThreshold >= 0) {
+            logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - currentWS (" + currentWS + ")");
+            Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
+            while (iterToRemove.hasNext()) {
+                Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
+                if (entry.getKey() < cleanupThreshold) {
+                    iterToRemove.remove();
+                }
+            }   
+            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+        }
 
         // Update metrics
         maxEventTimeMetric.record(t.getTimestamp());
