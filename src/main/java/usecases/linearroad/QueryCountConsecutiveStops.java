@@ -142,8 +142,7 @@ public class QueryCountConsecutiveStops {
 
         // reconfig thread to switch wa/ws periodically
         Thread reconfigThread = new Thread(() -> {
-            int index = 0;
-            boolean skipFirst = true; // skip the first switch for the initial wa/ws 
+            int index = 1;
 
             while(true) {
                 try {
@@ -151,20 +150,16 @@ public class QueryCountConsecutiveStops {
                 } catch (InterruptedException e) {
                     break;
                 }
+                
                 WindowParam param = paramCombos.get(index);
-                if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
-                    logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
-                } else {
-                    Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                    if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                    } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                    }
+                Operator<TupleInput, TupleCarStops> op = aggRef.get();
+                if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+                    ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+                    ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                 }
-                skipFirst = false;
                 index = (index + 1) % paramCombos.size();
             }
         });

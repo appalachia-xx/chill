@@ -87,7 +87,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
 
     public TupleCarStops getAggregatedResult() {
         int tupleCount = tuples.size();
-        logger.debug("tuples for aggregation: " + tuples);
+        // logger.debug("tuples for aggregation: " + tuples);
         return new TupleCarStops(currentWinLeftBoundary, Long.valueOf(key), tupleCount, latestStimulus);
     }
 

@@ -11,7 +11,7 @@ if [ "$usecase" == "linearroad" ]; then
     input_file="/home/vincenzo/woost/data/input/input.txt"
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/data/synthetic.csv"
+    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -19,8 +19,8 @@ else
 fi
 
 # Define lists of values
-duration_list=(1000) # ms - 120s
-interval=(30) # ms - 30s
+duration_list=(40000) # ms 
+interval=(10000) # ms 
 wa_list=(3 5) # sec
 ws_list=(13 30) # sec
 # wa_list=(90 180 270) # sec 1.5,3,4.5 min

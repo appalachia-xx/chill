@@ -22,6 +22,7 @@ import query.LiebreContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import util.ChangeThreadLogger;
 import util.RestartPanePatternGenerator;
 import util.WatermarkTuple;
 
@@ -66,14 +67,17 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+        
+        ChangeThreadLogger.log("Restart-init", this.currentWA, this.currentWS);
+        logger.debug("initialized restartWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
     }
 
     public synchronized void setWindowParams (long ws, long wa) {
         this.currentWS = ws;
         this.currentWA = wa;
-        logger.debug("update wa/ws: " + this.currentWA + "/" + this.currentWS);
         this.switchTriggered = true;
-        logger.debug("switchTrigger has changed to: " + this.switchTriggered);
+        ChangeThreadLogger.log("Restart-setWindowParams", this.currentWA, this.currentWS);
+        logger.debug("update wa/ws: " + this.currentWA + "/" + this.currentWS + ", switchTrigger has changed to " + this.switchTriggered);
 
         // clear old states
         paneWindows.clear(); // stop collecting tuples into old panes
@@ -290,7 +294,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
-                if (entry.getKey() < cleanupThreshold) {
+                if (entry.getKey() <= cleanupThreshold) {
                     iterToRemove.remove();
                 }
             }   

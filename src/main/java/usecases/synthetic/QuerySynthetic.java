@@ -30,6 +30,7 @@ import query.LiebreContext;
 import query.Query;
 
 import util.StrictPanePatternGenerator;
+import util.ChangeThreadLogger;
 import woost.WoostAggregate;
 import woost.RestartWoostAggregateWithPane;
 import woost.StrictWoostAggregateWithPane;
@@ -37,7 +38,7 @@ import woost.StrictWoostAggregateWithPane;
 public class QuerySynthetic {
     private static final Logger logger = LogManager.getLogger(QuerySynthetic.class);
 
-    // for (wa, ws) pair
+    // for change the (wa, ws) pair
     static class WindowParam {
         public long wa, ws;
         public WindowParam(long wa, long ws) {
@@ -99,6 +100,7 @@ public class QuerySynthetic {
         WindowParam initialParam = paramCombos.get(0);
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
+        ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
 
         if (policy.equals("strict")) {
             // generate general pane pattern for all (wa, ws) pairs
@@ -120,10 +122,12 @@ public class QuerySynthetic {
 
         if (paneEnabled) {
             if (policy.equals("strict")) {
+                ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic(), maxWS));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
             } else {
+                ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic()));
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
@@ -142,8 +146,7 @@ public class QuerySynthetic {
 
         // reconfig thread to switch wa/ws periodically
         Thread reconfigThread = new Thread(() -> {
-            int index = 0;
-            boolean skipFirst = true; // skip the first switch for the initial wa/ws 
+            int index = 1;
 
             while(true) {
                 try {
@@ -151,20 +154,18 @@ public class QuerySynthetic {
                 } catch (InterruptedException e) {
                     break;
                 }
+
                 WindowParam param = paramCombos.get(index);
-                if (skipFirst && param.wa == initialParam.wa && param.ws == initialParam.ws) {
-                    logger.debug("skip reconfig for initial wa/ws: " + param.wa + "/" + param.ws);
-                } else {
-                    Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                    if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                    } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                    }
+                Operator<TupleInput, TupleCarStops> op = aggRef.get();
+                if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+                    ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
+                    ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+                    ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
+                    ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                 }
-                skipFirst = false;
                 index = (index + 1) % paramCombos.size();
             }
         });
@@ -174,6 +175,7 @@ public class QuerySynthetic {
         Util.sleep(experimentLength);
         q.deActivate();
         reconfigThread.interrupt();
+        ChangeThreadLogger.close();
         // reconfigThread.join(); // ensure main thread waits for the child thread to finish before exiting
     }
 

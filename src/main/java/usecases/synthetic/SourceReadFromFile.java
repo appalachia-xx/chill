@@ -111,7 +111,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
             TupleInput watermark = TupleInput.newWatermark(maxEventTime);
             lastEmittedWMTS = System.currentTimeMillis();
-            logger.info("Source emitted watermark: " + watermark.getTimestamp());
+            // logger.info("Source emitted watermark: " + watermark.getTimestamp());
             return watermark;
         }
         return result;
