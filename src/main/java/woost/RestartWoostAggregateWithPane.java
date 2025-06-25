@@ -23,6 +23,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
+import util.InMemoryCountMetric;
 import util.RestartPanePatternGenerator;
 import util.WatermarkTuple;
 
@@ -42,11 +43,16 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
+    private Metric tuplesInMemoryMetric;
+    // private InMemoryCountMetric tuplesInMemoryCountMetric = new InMemoryCountMetric();
+    // private final String reportFolder;
 
     private volatile long currentWS;
     private volatile long currentWA;
     private volatile boolean switchTriggered = false;
 
+    private long secondTupleCount = 0;
+    private long latestTupleCountTimestamp = -1;
 
     public Logger logger = LogManager.getLogger();
     
@@ -56,17 +62,21 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             int parallelismDegree,
             long windowSize,
             long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow) {
+            WoostTimeWindow<IN, OUT> aggregateWindow
+            // String reportFolder
+            ) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
         this.aggregateWindow = aggregateWindow;
+        // this.reportFolder = reportFolder;
         this.currentWS = super.WS;
         this.currentWA = super.WA;
         
         // Metrics
         paneWindowsMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindows", "count");
-        tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
+        tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count"); // global tuple counts
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+        tuplesInMemoryMetric = LiebreContext.userMetrics().newTotalCountMetric("tuplesInMemory", "count");
         
         ChangeThreadLogger.log("Restart-init", this.currentWA, this.currentWS);
         logger.debug("initialized restartWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
@@ -101,6 +111,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
+        tuplesInMemoryMetric.enable();
+
+        // tuplesInMemoryCountMetric.open(reportFolder + "/tuplesInMemory.count.csv");
     }
 
     @Override
@@ -110,12 +123,15 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
+        tuplesInMemoryMetric.disable();
     }
 
     // statistics updates
     long memoryChange;
     long tuplesChange;
     long paneWindowsChange;
+    long tuplesChangeInMemory;
+    long lastTuplesChangeInMemory;
 
     public List<OUT> processTupleIn1(IN t) {
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
@@ -123,6 +139,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryChange = 0;
         tuplesChange = 0;
         paneWindowsChange = 0;
+        tuplesChangeInMemory = 0;
+        lastTuplesChangeInMemory = 0;
+
         // Create result
         List<OUT> result = new LinkedList<>();
         List<OUT> paneAggregatedResult = new LinkedList<>();
@@ -152,9 +171,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 }
 
                 tuplesChange -= pastPane.getNumberOfTuples();
+                tuplesChangeInMemory -= pastPane.getNumberOfTuples();
                 memoryChange -= pastPane.getSizeInBytes();
                 pastPane.slideTo(paneStartTime);
                 tuplesChange += pastPane.getNumberOfTuples();
+                tuplesChangeInMemory += pastPane.getNumberOfTuples();
                 memoryChange += pastPane.getSizeInBytes();
 
                 if (pastPane.isEmpty()) {
@@ -162,6 +183,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     paneWindowsChange--;
                 }
             }
+            logger.debug("About to remove " + keysToRemove.size() + " keys");
             for (String k: keysToRemove) {
                 paneWindows.remove(k);
             }
@@ -238,6 +260,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             result.addAll(shortSlidingWinResult);
 
             globalPaneResults.clear();
+            tuplesChangeInMemory = 0;
             paneWindows.clear();
             paneTimeStampsMap.clear();
             switchTriggered = false;
@@ -283,6 +306,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes();
         tuplesChange++;
+        tuplesChangeInMemory++;
 
         // lastPaneStart = paneStartTime;
         earliestWinLeftBoundary = slidingWinStart;
@@ -306,6 +330,30 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
         paneWindowsMetric.record(paneWindowsChange);
+
+        long delta = tuplesChangeInMemory - lastTuplesChangeInMemory;
+        tuplesInMemoryMetric.record(delta);
+        lastTuplesChangeInMemory = tuplesChangeInMemory;
+
+        long ts = t.getTimestamp();
+        if (latestTupleCountTimestamp == -1) {
+            latestTupleCountTimestamp = ts;
+        }
+        long roundedup = (long)(1000 * Math.ceil((double)latestTupleCountTimestamp / 1000));
+        if (ts > roundedup) {
+            logger.debug("(tuplecount) " + roundedup + ", " + secondTupleCount);
+            secondTupleCount = 0;
+        }
+
+        latestTupleCountTimestamp = ts;
+
+        long allTuples = 0;
+        for (WoostTimeWindow<IN,OUT> win : paneWindows.values()) {
+            allTuples += win.getNumberOfTuples();
+        }
+        secondTupleCount += allTuples;
+
+        // tuplesInMemoryCountMetric.log(t.getTimestamp(), cleanupThreshold);
 
         logger.debug("final returned result: " + result);
         return result;

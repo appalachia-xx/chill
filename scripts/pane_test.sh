@@ -19,7 +19,7 @@ else
 fi
 
 # Define lists of values
-duration_list=(40000) # ms 
+duration_list=(20000) # ms 
 interval=(10000) # ms 
 wa_list=(3 5) # sec
 ws_list=(13 30) # sec
