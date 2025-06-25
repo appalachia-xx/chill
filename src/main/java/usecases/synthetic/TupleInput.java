@@ -18,7 +18,7 @@ public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
   private long value;
 
   public long getSize() {
-    return 72;
+    return 80;
   }
 
   public TupleInput() {

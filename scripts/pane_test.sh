@@ -11,7 +11,7 @@ if [ "$usecase" == "linearroad" ]; then
     input_file="/home/vincenzo/woost/data/input/input.txt"
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/chill/synthetic.csv"
+    input_file="/home/jingyu/data/synthetic.csv"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"

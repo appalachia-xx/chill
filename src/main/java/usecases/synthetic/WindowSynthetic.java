@@ -27,11 +27,10 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
     transient int parallelismDegree;
     long tuplesSize;
     long getLastAddedTs;
-
-    public Logger logger = LogManager.getLogger();
-
     // Latency related
     transient long latestStimulus;
+
+    public Logger logger = LogManager.getLogger();
 
     public WindowSynthetic() {
         tuples = new LinkedList<>();
@@ -114,7 +113,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
 
     @Override
     public long getSizeInBytes() {
-        return tuplesSize + 104;
+        return tuplesSize + 96;
     }
 
 	@Override
