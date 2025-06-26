@@ -91,6 +91,10 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
         return new TupleCarStops(currentWinLeftBoundary, Long.valueOf(key), tupleCount, latestStimulus);
     }
 
+    public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        return null;
+    }
+
     @Override
     public void setKey(String key) {
         this.key = Long.valueOf(key);
@@ -128,7 +132,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
 
     @Override
     public String toString() {
-        return "WindowCountStops [tuples=" + tuples + ", currentWinLeftBoundary=" + currentWinLeftBoundary + ", key="
+        return "WindowSynthetic [tuples=" + tuples + ", currentWinLeftBoundary=" + currentWinLeftBoundary + ", key="
                 + key + ", instanceNumber=" + instanceNumber + ", parallelismDegree=" + parallelismDegree
                 + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";

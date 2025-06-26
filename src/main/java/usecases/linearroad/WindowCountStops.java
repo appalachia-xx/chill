@@ -97,6 +97,10 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         return new TupleCarStops(currentWinLeftBoundary, key, tupleCount, latestStimulus);
     }
 
+    public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        return null;
+    }
+
     @Override
     public void setKey(String key) {
         this.key = key;

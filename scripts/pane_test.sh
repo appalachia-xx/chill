@@ -19,53 +19,70 @@ else
 fi
 
 # Define lists of values
-duration_list=(40000) # ms 
-interval=(10000) # ms 
+duration_list=(1000) # ms 
+interval=(200) # ms 
 watermark_interval=(5)
-wa_list=(3 5) # sec
-ws_list=(13 30) # sec
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
-wa=$(IFS=, ; echo "${wa_list[*]}")
-ws=$(IFS=, ; echo "${ws_list[*]}")
+wa_list=(3 5) # sec
+ws_list=(13 30) # sec
 
-# Iterate over all combinations of values
-for duration in "${duration_list[@]}"; do
-    for nanoSleep in "${nanoSleep_list[@]}"; do
-        # Define id variable with concatenation of values
-        rate=$((1000000000/nanoSleep))
-        id1="${duration}/${wa}/${ws}/${rate}"
-        target_folder="${base_folder}/${id1}"
+run_exp() {
+    local wa_list=("${!1}")
+    local ws_list=("${!2}")
 
-        if [ -d "$target_folder" ]; then
-            echo "cleaning stats files"
-            rm -rf "${target_folder:?}"/*
-        fi
-        
-        # Create folder with id in base folder
-        mkdir -p "$target_folder"
+    wa=$(IFS=, ; echo "${wa_list[*]}")
+    ws=$(IFS=, ; echo "${ws_list[*]}")
 
-        args="-s ${target_folder} \
-        -i ${input_file} \
-        -l ${duration} \
-        -p ${interval} \
-        -wa ${wa} \
-        -ws ${ws} \
-        -t FIXEDRATE \
-        -n ${nanoSleep} \
-        -policy ${policy} \
-        -watermark ${watermark_interval}"
+    # Iterate over all combinations of values
+    for duration in "${duration_list[@]}"; do
+        for nanoSleep in "${nanoSleep_list[@]}"; do
+            # Define id variable with concatenation of values
+            rate=$((1000000000/nanoSleep))
+            id1="${duration}/${wa}/${ws}/${rate}"
+            target_folder="${base_folder}/${id1}"
 
-        log_file="${target_folder}/output.log"                
-        echo "starting experiment for ${id1} (pane)"
-        args="${args} -e true"
+            if [ -d "$target_folder" ]; then
+                echo "cleaning stats files"
+                rm -rf "${target_folder:?}"/*
+            fi
+            
+            # Create folder with id in base folder
+            mkdir -p "$target_folder"
 
-        # mvn exec:java -Dexec.mainClass="${main_class}" \
-        #                 -Dexec.args="${args}" \
-        #                 -Dlog4j2.configurationFile=log4j-silent.xml
-        mvn exec:java -Dexec.mainClass="${main_class}" \
-                        -Dexec.args="${args}" \
-                        -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            args="-s ${target_folder} \
+            -i ${input_file} \
+            -l ${duration} \
+            -p ${interval} \
+            -wa ${wa} \
+            -ws ${ws} \
+            -t FIXEDRATE \
+            -n ${nanoSleep} \
+            -policy ${policy} \
+            -watermark ${watermark_interval}"
+
+            log_file="${target_folder}/output.log"                
+            echo "starting experiment for ${id1} (pane)"
+            args="${args} -e true"
+
+            # mvn exec:java -Dexec.mainClass="${main_class}" \
+            #                 -Dexec.args="${args}" \
+            #                 -Dlog4j2.configurationFile=log4j-silent.xml
+            mvn exec:java -Dexec.mainClass="${main_class}" \
+                            -Dexec.args="${args}" \
+                            -Dexec.redirectOutput=true >> "$log_file" 2>&1
+        done
     done
-done
+
+}
+# run first group
+run_exp wa_list[@] ws_list[@]
+
+
+wa_list=(60 90) # sec
+ws_list=(300 600) # sec 
+
+#run second group
+run_exp wa_list[@] ws_list[@]
+
 echo "all experiments are done"

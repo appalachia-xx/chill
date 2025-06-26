@@ -126,12 +126,12 @@ public class QuerySynthetic {
             if (policy.equals("strict")) {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic(), maxWS));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
             } else {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSynthetic()));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter()));
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
             }
             aggRef.set(agg);
