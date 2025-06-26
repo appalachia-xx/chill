@@ -64,6 +64,7 @@ public class QuerySynthetic {
         options.addOption("n", "nanoSleep", true, "Sleeptime between sends in nanoseconds");
         options.addOption("p", "period", true, "Interval in ms for switching wa/ws");
         options.addOption("policy", "policy", true, "Reconfiguration policy");
+        options.addOption("watermark", "watermarkInterval", true, "watermark interval");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -79,6 +80,7 @@ public class QuerySynthetic {
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
         String policy = cmd.getOptionValue("policy", "restart").toLowerCase();
+        long watermarkInterval = Long.parseLong(cmd.getOptionValue("watermark"));
 
         List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
         List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
@@ -115,7 +117,7 @@ public class QuerySynthetic {
 
         Query q = new Query();
 
-        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep));
+        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
 
         AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;

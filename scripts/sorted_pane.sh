@@ -10,7 +10,7 @@ if [ "$usecase" == "linearroad" ]; then
     input_file="/home/vincenzo/woost/data/input/input.txt"
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/chill/synthetic.csv"
+    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -20,10 +20,11 @@ fi
 # Define lists of values
 duration_list=(480000) # ms - 480s
 interval=(120000) # ms - 120s
-wa_list=(3 5) # sec
-ws_list=(13 30) # sec
-# wa_list=(90 180) # sec 1.5,4.5 min
-# ws_list=(600 900) # sec 10,15 min
+watermark_interval=(200)
+# wa_list=(3 5) # sec
+# ws_list=(13 30) # sec
+wa_list=(60 90) # sec 1.5,4.5 min
+ws_list=(300 600) # sec 10,15 min
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
 wa=$(IFS=, ; echo "${wa_list[*]}")
@@ -53,7 +54,8 @@ for duration in "${duration_list[@]}"; do
         -ws ${ws} \
         -t FIXEDRATE \
         -n ${nanoSleep} \
-        -policy ${policy}"
+        -policy ${policy} \
+        -watermark ${watermark_interval}"
 
         log_file="${target_folder}/output.log"                
         echo "starting experiment for ${id1} (pane)"

@@ -31,6 +31,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private volatile boolean done = false;
     private boolean enabled;
     private Metric throughputMetric;
+    private Metric injectionRateMetric;
 
     private Random r;
     private InjectorType type;
@@ -39,19 +40,22 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long lastSendNano = 0;
     private long nanoSleep;
 
+    private long watermarkInterval;
     private long lastEmittedWMTS = -1;
-    private long watermarkInterval = 5; // ms
     private long maxEventTime = -1;
 
     public Logger logger = LogManager.getLogger();
 
-    public SourceReadFromFile(String path, InjectorType type, long nanoSleep) {
+    public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval) {
         Validate.notBlank(path, "path");
         this.path = path;
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
+        injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         r = new Random();
         this.type = type;
         this.nanoSleep = nanoSleep;
+        this.watermarkInterval = watermarkInterval;
+        logger.debug("watermarkInterval = " + watermarkInterval);
     }
 
     @Override
@@ -112,8 +116,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             TupleInput watermark = TupleInput.newWatermark(maxEventTime);
             lastEmittedWMTS = System.currentTimeMillis();
             // logger.info("Source emitted watermark: " + watermark.getTimestamp());
-            return watermark;
+            return watermark; // not counted in the injectionrate
         }
+        injectionRateMetric.record(1);
         return result;
     }
 
@@ -159,6 +164,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         }
         this.enabled = true;
         throughputMetric.enable();
+        injectionRateMetric.enable();
     }
 
     @Override
@@ -175,6 +181,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             LOGGER.warn("Problem closing file {}: {}", path, e);
         }
         throughputMetric.disable();
+        injectionRateMetric.disable();
     }
 
     @Override

@@ -19,12 +19,11 @@ else
 fi
 
 # Define lists of values
-duration_list=(20000) # ms 
+duration_list=(40000) # ms 
 interval=(10000) # ms 
+watermark_interval=(5)
 wa_list=(3 5) # sec
 ws_list=(13 30) # sec
-# wa_list=(90 180 270) # sec 1.5,3,4.5 min
-# ws_list=(600 900) # sec 10,15 min
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
 wa=$(IFS=, ; echo "${wa_list[*]}")
@@ -54,7 +53,8 @@ for duration in "${duration_list[@]}"; do
         -ws ${ws} \
         -t FIXEDRATE \
         -n ${nanoSleep} \
-        -policy ${policy}"
+        -policy ${policy} \
+        -watermark ${watermark_interval}"
 
         log_file="${target_folder}/output.log"                
         echo "starting experiment for ${id1} (pane)"

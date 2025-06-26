@@ -23,7 +23,6 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
-import util.InMemoryCountMetric;
 import util.RestartPanePatternGenerator;
 import util.WatermarkTuple;
 
@@ -44,8 +43,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
     private Metric tuplesInMemoryMetric;
-    // private InMemoryCountMetric tuplesInMemoryCountMetric = new InMemoryCountMetric();
-    // private final String reportFolder;
 
     private volatile long currentWS;
     private volatile long currentWA;
@@ -63,11 +60,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             long windowSize,
             long windowSlide,
             WoostTimeWindow<IN, OUT> aggregateWindow
-            // String reportFolder
             ) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
         this.aggregateWindow = aggregateWindow;
-        // this.reportFolder = reportFolder;
         this.currentWS = super.WS;
         this.currentWA = super.WA;
         
@@ -76,7 +71,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count"); // global tuple counts
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
-        tuplesInMemoryMetric = LiebreContext.userMetrics().newTotalCountMetric("tuplesInMemory", "count");
         
         ChangeThreadLogger.log("Restart-init", this.currentWA, this.currentWS);
         logger.debug("initialized restartWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
@@ -123,15 +117,14 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
-        tuplesInMemoryMetric.disable();
     }
 
     // statistics updates
     long memoryChange;
     long tuplesChange;
     long paneWindowsChange;
-    long tuplesChangeInMemory;
-    long lastTuplesChangeInMemory;
+    // long tuplesChangeInMemory;
+    // long lastTuplesChangeInMemory;
 
     public List<OUT> processTupleIn1(IN t) {
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
@@ -139,8 +132,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryChange = 0;
         tuplesChange = 0;
         paneWindowsChange = 0;
-        tuplesChangeInMemory = 0;
-        lastTuplesChangeInMemory = 0;
+        // tuplesChangeInMemory = 0;
+        // lastTuplesChangeInMemory = 0;
 
         // Create result
         List<OUT> result = new LinkedList<>();
@@ -171,11 +164,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 }
 
                 tuplesChange -= pastPane.getNumberOfTuples();
-                tuplesChangeInMemory -= pastPane.getNumberOfTuples();
+                // tuplesChangeInMemory -= pastPane.getNumberOfTuples();
                 memoryChange -= pastPane.getSizeInBytes();
                 pastPane.slideTo(paneStartTime);
                 tuplesChange += pastPane.getNumberOfTuples();
-                tuplesChangeInMemory += pastPane.getNumberOfTuples();
+                // tuplesChangeInMemory += pastPane.getNumberOfTuples();
                 memoryChange += pastPane.getSizeInBytes();
 
                 if (pastPane.isEmpty()) {
@@ -260,7 +253,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             result.addAll(shortSlidingWinResult);
 
             globalPaneResults.clear();
-            tuplesChangeInMemory = 0;
+            // tuplesChangeInMemory = 0;
             paneWindows.clear();
             paneTimeStampsMap.clear();
             switchTriggered = false;
@@ -306,7 +299,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes();
         tuplesChange++;
-        tuplesChangeInMemory++;
+        // tuplesChangeInMemory++;
 
         // lastPaneStart = paneStartTime;
         earliestWinLeftBoundary = slidingWinStart;
@@ -331,9 +324,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.record(tuplesChange);
         paneWindowsMetric.record(paneWindowsChange);
 
-        long delta = tuplesChangeInMemory - lastTuplesChangeInMemory;
-        tuplesInMemoryMetric.record(delta);
-        lastTuplesChangeInMemory = tuplesChangeInMemory;
+        // long delta = tuplesChangeInMemory - lastTuplesChangeInMemory;
+        // tuplesInMemoryMetric.record(delta);
+        // lastTuplesChangeInMemory = tuplesChangeInMemory;
 
         long ts = t.getTimestamp();
         if (latestTupleCountTimestamp == -1) {
