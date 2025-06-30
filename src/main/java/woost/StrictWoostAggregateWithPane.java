@@ -161,11 +161,11 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 // }
                 paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
 
-                tuplesChange -= pastPane.getNumberOfTuples();
-                memoryChange -= pastPane.getSizeInBytes();
+                // tuplesChange -= pastPane.getNumberOfTuples();
+                // memoryChange -= pastPane.getSizeInBytes();
                 pastPane.slideTo(paneStartTime);
-                tuplesChange += pastPane.getNumberOfTuples();
-                memoryChange += pastPane.getSizeInBytes();
+                // tuplesChange += pastPane.getNumberOfTuples();
+                // memoryChange += pastPane.getSizeInBytes();
 
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
@@ -290,17 +290,22 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             paneWindowsChange++;
         }
         memoryChange -= paneWindows.get(k).getSizeInBytes();
+        logger.debug("(before adding tuple) memoryChange = " + memoryChange);
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes();
+        logger.debug("(after adding the tuple) memoryChange = " + memoryChange);
         tuplesChange++;
+        logger.debug("tuplesChange = " + tuplesChange);
 
         earliestWinLeftBoundary = slidingWinStart;
         logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
         
         // remove the results ousides the cleanupThread
         long cleanupThreshold = earliestWinLeftBoundary - maxWS;
+        // long cleanupThreshold = earliestWinLeftBoundary - currentWS;
         if (cleanupThreshold >= 0) {
             logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - maxWS (" + maxWS + ")");
+            // logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - currentWS (" + currentWS + ")");
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();

@@ -21,11 +21,11 @@ fi
 # Define lists of values
 duration_list=(480000) # ms 
 interval=(120000) # ms 
-watermark_interval=(200)
+watermark_interval=(200) # ms
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
-wa_list=(3 5) # sec
-ws_list=(13 30) # sec
+wa_list=(5000 10000) # ms
+ws_list=(60000 90000) # ms
 
 run_exp() {
     local wa_list=("${!1}")
@@ -34,12 +34,15 @@ run_exp() {
     wa=$(IFS=, ; echo "${wa_list[*]}")
     ws=$(IFS=, ; echo "${ws_list[*]}")
 
+    wa_sec=$(for x in "${wa_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
+    ws_sec=$(for x in "${ws_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
+
     # Iterate over all combinations of values
     for duration in "${duration_list[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
-            # Define id variable with concatenation of values
+            
             rate=$((1000000000/nanoSleep))
-            id1="${duration}/${wa}/${ws}/${rate}"
+            id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
             target_folder="${base_folder}/${id1}"
 
             if [ -d "$target_folder" ]; then
@@ -79,10 +82,10 @@ run_exp() {
 run_exp wa_list[@] ws_list[@]
 
 
-wa_list=(60 90) # sec
-ws_list=(300 600) # sec 
+# wa_list=(1000 5000) # ms
+# ws_list=(40000 60000) # ms 
 
-#run second group
-run_exp wa_list[@] ws_list[@]
+# #run second group
+# run_exp wa_list[@] ws_list[@]
 
 echo "all experiments are done"

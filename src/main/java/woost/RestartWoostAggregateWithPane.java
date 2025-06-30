@@ -83,6 +83,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         paneWindows.clear(); // stop collecting tuples into old panes
         // paneTimeStampsMap.clear(); // clear old pane patterns
         logger.debug("clear states after switch: paneWindows");
+
+        if (memoryMetric != null) {
+            memoryMetric.reset();
+            logger.debug("clear the memoryMetric once changing the (wa,ws)");
+        }
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -153,16 +158,19 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // }
                 paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
 
-                tuplesChange -= pastPane.getNumberOfTuples();
-                memoryChange -= pastPane.getSizeInBytes();
+                // tuplesChange -= pastPane.getNumberOfTuples();
+                // memoryChange -= pastPane.getSizeInBytes();
+                // logger.debug("(before slideTo) tuplesChange: " + tuplesChange + ", memoryChange: " + memoryChange);
                 pastPane.slideTo(paneStartTime);
-                tuplesChange += pastPane.getNumberOfTuples();
-                memoryChange += pastPane.getSizeInBytes();
+                // tuplesChange += pastPane.getNumberOfTuples();
+                // memoryChange += pastPane.getSizeInBytes();
+                // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
 
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
                     paneWindowsChange--;
                 }
+                // logger.debug("keysToremove: " + keysToRemove + ", paneWindowsChange: " + paneWindowsChange);
             }
 
             for (String k: keysToRemove) {
@@ -283,9 +291,12 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             paneWindowsChange++;
         }
         memoryChange -= paneWindows.get(k).getSizeInBytes();
+        logger.debug("(before adding tuple) memoryChange = " + memoryChange);
         paneWindows.get(k).add(t);
-        memoryChange += paneWindows.get(k).getSizeInBytes();
+        memoryChange += paneWindows.get(k).getSizeInBytes(); // memory changes caused by adding the tuple
+        logger.debug("(after adding the tuple) memoryChange = " + memoryChange);
         tuplesChange++;
+        logger.debug("tuplesChange = " + tuplesChange);
 
         // lastPaneStart = paneStartTime;
         earliestWinLeftBoundary = slidingWinStart;
