@@ -38,7 +38,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     private long lastPaneStart = -1;
     private long watermarkEarliestWinLeftBoundary = -1;
 
-    private Metric paneWindowsMetric;
+    private long totalMemory = 0;
+    private long totalPaneWindows = 0;
+
+    private Metric paneWindowsChangeMetric;
+    private Metric paneWindowsTotalMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
@@ -63,7 +67,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         this.currentWA = super.WA;
         
         // Metrics
-        paneWindowsMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindows", "count");
+        paneWindowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindowsChange", "count");
+        paneWindowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindowsTotal", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count"); // global tuple counts
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
@@ -84,10 +89,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // paneTimeStampsMap.clear(); // clear old pane patterns
         logger.debug("clear states after switch: paneWindows");
 
-        if (memoryMetric != null) {
-            memoryMetric.reset();
-            logger.debug("clear the memoryMetric once changing the (wa,ws)");
-        }
+        // if (memoryMetric != null) {
+        //     memoryMetric.reset();
+        //     logger.debug("reset the memoryMetric once changing the (wa,ws)");
+        // }
+
+        // totalMemory = 0;
+        // logger.debug("reset totalMemory to " + totalMemory); 
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -102,7 +110,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     @Override
     public void enable() {
         super.enable();
-        paneWindowsMetric.enable();
+        paneWindowsChangeMetric.enable();
+        paneWindowsTotalMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
@@ -111,7 +120,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     @Override
     public void disable() {
         super.disable();
-        paneWindowsMetric.disable();
+        paneWindowsChangeMetric.disable();
+        paneWindowsTotalMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
@@ -158,9 +168,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // }
                 paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
 
-                // tuplesChange -= pastPane.getNumberOfTuples();
-                // memoryChange -= pastPane.getSizeInBytes();
-                // logger.debug("(before slideTo) tuplesChange: " + tuplesChange + ", memoryChange: " + memoryChange);
+                tuplesChange -= pastPane.getNumberOfTuples();
+                memoryChange -= pastPane.getSizeInBytes();
+                logger.debug("(before slideTo) tuplesChange: " + tuplesChange + ", memoryChange: " + memoryChange);
                 pastPane.slideTo(paneStartTime);
                 // tuplesChange += pastPane.getNumberOfTuples();
                 // memoryChange += pastPane.getSizeInBytes();
@@ -170,7 +180,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     keysToRemove.add(key);
                     paneWindowsChange--;
                 }
-                // logger.debug("keysToremove: " + keysToRemove + ", paneWindowsChange: " + paneWindowsChange);
+                logger.debug("keysToremove: " + keysToRemove + ", paneWindowsChange: " + paneWindowsChange);
             }
 
             for (String k: keysToRemove) {
@@ -288,15 +298,22 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             newPane.setParallelismDegree(parallelismDegree);
             newPane.slideTo(paneStartTime);
             paneWindows.put(k, newPane);
+
             paneWindowsChange++;
+            totalPaneWindows++;
+            paneWindowsTotalMetric.record(1);
         }
-        memoryChange -= paneWindows.get(k).getSizeInBytes();
+        logger.debug("(adding the tuple) paneWindowChange: " + paneWindowsChange + ", totalPaneWindows: " + totalPaneWindows);
+        // memoryChange -= paneWindows.get(k).getSizeInBytes();
         logger.debug("(before adding tuple) memoryChange = " + memoryChange);
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes(); // memory changes caused by adding the tuple
         logger.debug("(after adding the tuple) memoryChange = " + memoryChange);
         tuplesChange++;
         logger.debug("tuplesChange = " + tuplesChange);
+
+        totalMemory += memoryChange;
+        logger.debug("totalMemory for tuples and window instances: " + totalMemory);
 
         // lastPaneStart = paneStartTime;
         earliestWinLeftBoundary = slidingWinStart;
@@ -320,7 +337,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
-        paneWindowsMetric.record(paneWindowsChange);
+        paneWindowsChangeMetric.record(paneWindowsChange);
 
         // logger.debug("final returned result: " + result);
         return result;

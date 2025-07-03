@@ -93,7 +93,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         switch (type) {
             case FIXEDRATE:
                 while (System.nanoTime() - lastSendNano < nanoSleep) {
-                    // busy wait
+                // busy wait
                 }
                 lastSendNano = System.nanoTime();
                 break;
@@ -108,7 +108,6 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             default:
                 break;
         }
-
         throughputMetric.record(1);
 
         // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'

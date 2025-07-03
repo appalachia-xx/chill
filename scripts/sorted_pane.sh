@@ -24,8 +24,8 @@ interval=(120000) # ms
 watermark_interval=(200) # ms
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
-wa_list=(5000 10000) # ms
-ws_list=(60000 90000) # ms
+wa_list=(1000 3000) # ms
+ws_list=(13000 30000) # ms
 
 run_exp() {
     local wa_list=("${!1}")
@@ -65,7 +65,7 @@ run_exp() {
             -watermark ${watermark_interval}"
 
             log_file="${target_folder}/output.log"                
-            echo "starting experiment for ${id1} (pane)"
+            echo "starting experiment for ${id1}/${policy} (pane)"
             args="${args} -e true"
 
             mvn exec:java -Dexec.mainClass="${main_class}" \
@@ -82,10 +82,17 @@ run_exp() {
 run_exp wa_list[@] ws_list[@]
 
 
-# wa_list=(1000 5000) # ms
-# ws_list=(40000 60000) # ms 
+wa_list=(1000 5000) # ms
+ws_list=(40000 60000) # ms 
 
-# #run second group
-# run_exp wa_list[@] ws_list[@]
+#run second group
+run_exp wa_list[@] ws_list[@]
+
+wa_list=(5000 10000) # ms
+ws_list=(60000 90000) # ms 
+
+#run third group
+run_exp wa_list[@] ws_list[@]
+
 
 echo "all experiments are done"

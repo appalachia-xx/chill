@@ -21,10 +21,10 @@ fi
 # Define lists of values
 duration_list=(40000) # ms 
 interval=(10000) # ms
-watermark_interval=(5)
+watermark_interval=(200)
 nanoSleep_list=(1000000) # rate=(1000) # t/s
 
-wa_list=(1000 3000) # ms
+wa_list=(3000 5000) # ms
 ws_list=(13000 30000) # ms
 
 # wa_list=(3 5) # ms
@@ -69,7 +69,7 @@ run_exp() {
             -watermark ${watermark_interval}"
 
             log_file="${target_folder}/output.log"                
-            echo "starting experiment for ${id1} (pane)"
+            echo "starting experiment for ${id1}/${policy} (pane)"
             args="${args} -e true"
 
             # mvn exec:java -Dexec.mainClass="${main_class}" \

@@ -31,6 +31,7 @@ import query.Query;
 
 import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
+import util.ThreadCPUMonitor;
 import woost.WoostAggregate;
 import woost.RestartWoostAggregateWithPane;
 import woost.StrictWoostAggregateWithPane;
@@ -81,7 +82,6 @@ public class QuerySynthetic {
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
         String policy = cmd.getOptionValue("policy", "restart").toLowerCase();
         long watermarkInterval = Long.parseLong(cmd.getOptionValue("watermark"));
-
         List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
         List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
         long maxWS = wsList.stream().max(Long::compare).get();
@@ -103,6 +103,8 @@ public class QuerySynthetic {
 
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
         ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
+        ThreadCPUMonitor threadCPUMonitor = new ThreadCPUMonitor(Arrays.asList("in", "agg","out"));
+        threadCPUMonitor.createStatistics();
 
         if (policy.equals("strict")) {
             // generate general pane pattern for all (wa, ws) pairs
@@ -173,9 +175,13 @@ public class QuerySynthetic {
         });
 
         q.activate();
+        threadCPUMonitor.startMonitoring();
         reconfigThread.start();
+
         Util.sleep(experimentLength);
+
         q.deActivate();
+        threadCPUMonitor.stopMonitoring();
         reconfigThread.interrupt();
         ChangeThreadLogger.close();
         // reconfigThread.join(); // ensure main thread waits for the child thread to finish before exiting
