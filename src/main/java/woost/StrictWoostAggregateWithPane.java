@@ -42,6 +42,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private long earliestWinLeftBoundary = -1;
     private long lastPaneStart = -1;
     private long watermarkEarliestWinLeftBoundary = -1;
+    private long lastCleanupThreshold = -1;
     
     private long totalMemory = 0;
     private long totalPaneWindows = 0;
@@ -186,6 +187,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     keysToRemove.add(key);
                     paneWindowsChange--;
                 }
+                logger.debug("keysToremove: " + keysToRemove + ", paneWindowsChange: " + paneWindowsChange);
             }
 
             for (String k: keysToRemove) {
@@ -323,11 +325,11 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
         
         // remove the results ousides the cleanupThread
-        long cleanupThreshold = earliestWinLeftBoundary - maxWS;
-        // long cleanupThreshold = earliestWinLeftBoundary - currentWS;
-        if (cleanupThreshold >= 0) {
-            logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - maxWS (" + maxWS + ")");
-            // logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - currentWS (" + currentWS + ")");
+        // long cleanupThreshold = earliestWinLeftBoundary - maxWS;
+        long cleanupThreshold = earliestWinLeftBoundary - currentWS;
+        if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
+            // logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - maxWS (" + maxWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
+            logger.debug("cleanupThreshold (" + cleanupThreshold + ") = earliestWinLeftBoundary (" + slidingWinStart + ") - currentWS (" + currentWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
@@ -336,6 +338,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 }
             }   
             logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            lastCleanupThreshold = cleanupThreshold;
         }
 
         // Update metrics
