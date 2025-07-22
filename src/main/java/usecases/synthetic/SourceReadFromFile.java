@@ -106,10 +106,6 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                     }
                     lastSendNano = targetNano;
                 }
-                // while (System.nanoTime() - lastSendNano < nanoSleep) {
-                // // busy wait
-                // }
-                // lastSendNano = System.nanoTime();
                 break;
             case REALRATE:
                 // firstInvocationTs; system time when sending the tuple in the first place

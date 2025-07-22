@@ -89,14 +89,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         paneWindows.clear(); // stop collecting tuples into old panes
         // paneTimeStampsMap.clear(); // clear old pane patterns
         logger.debug("clear states after switch: paneWindows");
-
-        // if (memoryMetric != null) {
-        //     memoryMetric.reset();
-        //     logger.debug("reset the memoryMetric once changing the (wa,ws)");
-        // }
-
-        // totalMemory = 0;
-        // logger.debug("reset totalMemory to " + totalMemory); 
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -194,7 +186,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             lastPaneStart = paneStartTime;
         }
 
-        // watermark trigger the sliding window to (merge the panes + return the results)
+        // watermark triggers the sliding window to (merge the panes + return the results)
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
             long watermark = t.getTimestamp();
             logger.info("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestWinLeftBoundary);

@@ -41,6 +41,9 @@
         <Logger name="usecases.synthetic.WindowSynthetic" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+        <Logger name="usecases.synthetic.WindowSyntheticCounter" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
         <Logger name="usecases.synthetic.SinkLogAndLatency" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
