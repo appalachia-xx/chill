@@ -55,6 +55,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
 
     @Override
     public boolean isEmpty() {
+        logger.debug("isEmpty() returns " + tuples.isEmpty() + " with tuples: " + tuples);
         return tuples.isEmpty();
     }
 
