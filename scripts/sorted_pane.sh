@@ -2,7 +2,7 @@
 
 # Define base folder and input file
 usecase=$1
-sort=$2 # sorted/insorted
+sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/nopane
 
@@ -132,12 +132,12 @@ run_exp() {
 run_exp wa_list[@] ws_list[@]
 
 
-wa_list=(3000 5000) # ms
+wa_list=(4000 6000) # ms
 ws_list=(40000 60000) # ms 
 #run second group
 run_exp wa_list[@] ws_list[@]
 
-wa_list=(5000 10000) # ms
+wa_list=(7000 10000) # ms
 ws_list=(60000 90000) # ms 
 #run third group
 run_exp wa_list[@] ws_list[@]
