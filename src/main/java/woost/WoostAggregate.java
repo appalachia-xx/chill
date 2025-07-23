@@ -104,7 +104,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         // logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp);
         // the left boundary of the earliest time window that should be active for this tuple
         long tL = getEarliestWinStartTS(latestTimestamp);
-        logger.debug("WA = " + WA + ", WS = " + WS + ",slidingWinStart: " + tL + ", slidingWinEnd: " + (tL + WS));
+        logger.debug("(" + WA + "," + WS + ") slidingWinStart: " + tL + ", slidingWinEnd: " + (tL + WS));
 
         while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < tL && !windows.isEmpty()) {
             // iterate over all windows in 'windows'
@@ -140,6 +140,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 }
             }
             earliestWinLeftBoundary += WA;
+            logger.debug("update earliestWinLeftBoundary to " + earliestWinLeftBoundary);
         }
 
         // if a window for the key doesn't exist, it creates one

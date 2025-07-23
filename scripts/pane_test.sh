@@ -5,22 +5,21 @@ base_folder="/home/jingyu/chill/data/output"
 input_file="/home/vincenzo/woost/data/input/input.txt"
 
 # Define lists of values
-# repetition_list=(1)
-duration_list=(5000) # ms
-wa_list=(7 5 3) # sec
-ws_list=(30 13) # sec
-rate_list=(1000 3000 6000 8000 10000) # t/s
+duration_list=(10000) # ms
+wa_list=(3 5) # sec
+ws_list=(13 30) # sec
+nanoSleep_list=(1000000) # 1000 t/s
 pane_list=("nopane" "pane")
 
 # Iterate over all combinations of values
-# for repetition in "${repetition_list[@]}"; do
 for duration in "${duration_list[@]}"; do
     for wa in "${wa_list[@]}"; do
         for ws in "${ws_list[@]}"; do
-            for rate in "${rate_list[@]}"; do
+            for nanoSleep in "${nanoSleep_list[@]}"; do
+                rate=$((1000000000/nanoSleep))
                 
                 # Define id variable with concatenation of values
-                id1="${duration}/${wa}/${ws}/${rate}"
+                id1="nopanePre/${duration}/${wa}/${ws}/${rate}"
                 target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
