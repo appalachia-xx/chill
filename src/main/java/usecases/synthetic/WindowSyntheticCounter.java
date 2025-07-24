@@ -55,7 +55,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
             int beforeSize = timestamps.size();
             entry.getValue().removeIf(t -> t < currentWinLeftBoundary);
             int afterSize = timestamps.size();
-            tupleSize -= (afterSize - beforeSize) * 24L;
+            tupleSize -= (beforeSize - afterSize) * 24L;
 
             if (entry.getValue().isEmpty()) {
                 it.remove(); // remove the key if no valid timestamps (values) left

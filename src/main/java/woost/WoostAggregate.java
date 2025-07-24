@@ -164,7 +164,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         // substract the current memory usage of the window associated with key 'k' from the 'memoryChange'
         logger.debug("(adding the tuple) windowsChange: " + windowsChange + ", totalWindows: " + totalWindows);
         // memoryChange -= windows.get(k).getSizeInBytes();
-        logger.debug("(before adding the tuple) memoryCHange = " + memoryChange);
+        logger.debug("(before adding the tuple) memoryChange = " + memoryChange);
         windows.get(k).add(t);
         memoryChange += windows.get(k).getSizeInBytes();
         totalMemory += windows.get(k).getSizeInBytes();
