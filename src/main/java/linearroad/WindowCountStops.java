@@ -67,6 +67,7 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             tuplesSize -= t.getSize();
         }
         currentWinLeftBoundary = ts;
+        logger.debug("slide to " + currentWinLeftBoundary + " with tuples " + tuples);
     }
 
     @Override

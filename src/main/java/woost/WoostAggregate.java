@@ -24,16 +24,15 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private HashMap<String, WoostTimeWindow<IN, OUT>> windows;
     private long earliestWinLeftBoundary = -1;
 
+    private long totalMemory = 0;
+    private long totalWindows = 0;
+    private long totalTuples = 0;
+
     private Metric windowsMetric;
+    private Metric windowsTotalMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
-    // private TimeMetric executionTimeMetric;
-    // private TimeMetric executionRatioTimeMetric;
-
-    // private static long totalExecutionTime = 0; // save total execution time
-    // private static long executionCount = 0; // save number of executions
-    // private static long avgExecutionTime = 1; // default value to avoid division by 0
 
     public WoostAggregate(
             String id,
@@ -47,11 +46,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
         windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
+        windowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsTotal", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
-        // executionTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executiontime", "average");
-        // executionRatioTimeMetric = LiebreContext.userMetrics().newAverageTimeMetric("executionratio", "ratio");
 
     }
 
@@ -59,11 +57,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     public void enable() {
         super.enable();
         windowsMetric.enable();
+        windowsTotalMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
-        // executionTimeMetric.enable();
-        // executionRatioTimeMetric.enable();
     }
 
     // disable all the metrics when the operator stops execution
@@ -71,11 +68,10 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     public void disable() {
         super.disable();
         windowsMetric.disable();
+        windowsTotalMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
-        // executionTimeMetric.disable();
-        // executionRatioTimeMetric.disable();
     }
 
     // Iterators, entries and wins
@@ -123,15 +119,14 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     result.add(outT);
                     // logger.debug("result: " + result);
                 }
-                // remove tuples and memory usage of the old window before sliding
+
                 tuplesChange -= e1.getValue().getNumberOfTuples();
                 memoryChange -= e1.getValue().getSizeInBytes();
-                // mmoving the window forward by WA
+                logger.debug("(before slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
                 e1.getValue().slideTo(earliestWinLeftBoundary + WA);
-                // logger.debug("window slide to: " + (earliestWinLeftBoundary + WA));
-                // updates memory and tuple count after sliding
                 tuplesChange += e1.getValue().getNumberOfTuples();
                 memoryChange += e1.getValue().getSizeInBytes();
+                logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
                 // if the window is empty after sliding, remove it from 'windows'
                 if (e1.getValue().isEmpty()) {
                     i1.remove();
@@ -153,43 +148,33 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             wToAdd.setParallelismDegree(parallelismDegree);
             wToAdd.slideTo(tL);
             windows.put(k, wToAdd);
+
             windowsChange++;
+            totalWindows++;
+            windowsTotalMetric.record(1);
         }
+        logger.debug("(adding the tuple) windowsChange = " + windowsChange + ", totalWindows = " + totalWindows);
         // substract the current memory usage of the window associated with key 'k' from the 'memoryChange'
         memoryChange -= windows.get(k).getSizeInBytes();
-
+        logger.debug("(before adding the tuple) memoryChange = " + memoryChange);
         windows.get(k).add(t);
        // add the updated memroy usage of the window (after adding the tuple) back to the 'memoryChange' -- net memory change
         memoryChange += windows.get(k).getSizeInBytes();
+        logger.debug("(after adding the tuple) memoryChange = " + memoryChange);
         tuplesChange++;
-        
+        totalTuples++;
+        logger.debug("tuplesChange = " + tuplesChange + ", totalTuples = " + totalTuples);
         earliestWinLeftBoundary = tL;
-        logger.debug("earlistWinLeftBoundary: " + earliestWinLeftBoundary);
-
-        // long endTime = System.nanoTime();
-        // long elapsedTime = (endTime - startTime); // nanoseconds
-
-        // // update execution time stats
-        // synchronized (WoostAggregate.class){ // ensure thread safety
-        //     totalExecutionTime += elapsedTime;
-        //     executionCount++;
-        //     avgExecutionTime = (long) ((totalExecutionTime / executionCount) / 1000000); // covert ms to nanoseconds
-        // }
+        logger.debug("earlistWinLeftBoundary updates to: " + earliestWinLeftBoundary);
 
         // Update metrics
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
         windowsMetric.record(windowsChange);
-        // executionTimeMetric.record(elapsedTime);
-        // executionRatioTimeMetric.record(100);
 
         logger.debug("returned result: " + result);
         return result;
     }
-
-    // public static long getAvgExecutionTime() {
-    //     return avgExecutionTime;
-    // }
 
 }
