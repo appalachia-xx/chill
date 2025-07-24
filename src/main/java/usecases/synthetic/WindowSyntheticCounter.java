@@ -29,6 +29,8 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     // for the latency
     transient long latestStimulus;
 
+    long tupleSize = 0;
+
     public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
         return new WindowSyntheticCounter();
     }
@@ -45,15 +47,22 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     public void slideTo (long ts) {
         // keyCounts.clear(); // remove old keys
         currentWinLeftBoundary = ts;
-        logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
+        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
         for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, List<Long>> entry = it.next();
+            List<Long> timestamps = entry.getValue();
+
+            int beforeSize = timestamps.size();
             entry.getValue().removeIf(t -> t < currentWinLeftBoundary);
+            int afterSize = timestamps.size();
+            tupleSize -= (afterSize - beforeSize) * 24L;
+
             if (entry.getValue().isEmpty()) {
                 it.remove(); // remove the key if no valid timestamps (values) left
                 // logger.debug("remove keys: " + entry.getKey());
             }
         }
+        logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
     public void add (TupleInput t) {
@@ -65,6 +74,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
             keyCounts.put(k, list);
         }
         list.add(t.getTimestamp());
+        tupleSize += 24L;
         getLastAddedTs = t.getTimestamp();
     }
 
@@ -135,7 +145,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     public long getSizeInBytes() {
-        return 88 + 80 * keyCounts.size();
+        return 88 + tupleSize;
     }
 
     public void setLatestStimulus (long stimulus) {

@@ -26,6 +26,11 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private long earliestWinLeftBoundary = -1;
     private long watermarkEarliestWinLeftBoundary = -1;
 
+    private long totalMemory = 0;
+    private long totalWindows = 0;
+    // private long totalWindowsRemoved = 0;
+    private long totalTuples = 0;
+
     private Metric windowsMetric;
     private Metric windowsTotalMetric;
     private Metric tuplesMetric;
@@ -119,20 +124,20 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     result.addAll(outList);
                     // logger.debug("result: " + result);
     
-                    // remove tuples and memory usage of the old window before sliding
                     tuplesChange -= e1.getValue().getNumberOfTuples();
                     memoryChange -= e1.getValue().getSizeInBytes();
-                    // mmoving the window forward by WA
+                    logger.debug("(before slideTo) tupleChanges = " + tuplesChange + ", memoryChange = " + memoryChange);
                     e1.getValue().slideTo(watermarkEarliestWinLeftBoundary + WA);
-                    // updates memory and tuple count after sliding
                     tuplesChange += e1.getValue().getNumberOfTuples();
                     memoryChange += e1.getValue().getSizeInBytes();
-                    // if the window is empty after sliding, remove it from 'windows'
+                    logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
+
                     if (e1.getValue().isEmpty()) {
                         i1.remove();
                         logger.debug("remove keys: " + e1.getKey());
                         windowsChange--;
                     }
+                    logger.debug("windowsChange = " + windowsChange);
                 }
                 logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestWinLeftBoundary + "," + (watermarkEarliestWinLeftBoundary + WS) + "): " + result);
                 watermarkEarliestWinLeftBoundary += WA;
@@ -151,15 +156,25 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             wToAdd.setParallelismDegree(parallelismDegree);
             wToAdd.slideTo(slidingWinStart);
             windows.put(k, wToAdd);
+
             windowsChange++;
+            totalWindows++;
             windowsTotalMetric.record(1);
         }
         // substract the current memory usage of the window associated with key 'k' from the 'memoryChange'
-        memoryChange -= windows.get(k).getSizeInBytes();
+        logger.debug("(adding the tuple) windowsChange: " + windowsChange + ", totalWindows: " + totalWindows);
+        // memoryChange -= windows.get(k).getSizeInBytes();
+        logger.debug("(before adding the tuple) memoryCHange = " + memoryChange);
         windows.get(k).add(t);
-       // add the updated memroy usage of the window (after adding the tuple) back to the 'memoryChange' -- net memory change
         memoryChange += windows.get(k).getSizeInBytes();
+        totalMemory += windows.get(k).getSizeInBytes();
+        logger.debug("(adter adding the tuple) memoryChange = " + memoryChange + ", totalMemory = " + totalMemory);
         tuplesChange++;
+        totalTuples++;
+        logger.debug("tuplesChange = " + tuplesChange + ", totalTuples = " + totalTuples);
+
+        // totalMemory += memoryChange;
+        // logger.debug("totalMemory for tuples and window instances: " + totalMemory);
         
         earliestWinLeftBoundary = slidingWinStart;
         logger.debug("earlistWinLeftBoundary updates to: " + earliestWinLeftBoundary);
