@@ -3,7 +3,7 @@
 # Define base folder and input file
 usecase=$1
 sort=$2 # sorted/unsorted
-policy=$3 # strict/restart
+policy=$3 # strict/restart/preliminary
 mode=$4 # pane/nopane
 
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
@@ -48,48 +48,87 @@ run_exp() {
             -watermark ${watermark_interval}"
 
             if [ "$mode" == "pane" ]; then
-                interval=(20000) # ms
+                if [ "$policy" == "preliminary" ]; then
+                    for wa in "${wa_list[@]}"; do
+                        for ws in "${ws_list[@]}"; do
+                            wa_sec=$((wa/1000))
+                            ws_sec=$((ws/1000))
+                            
+                            # Define id variable with concatenation of values
+                            id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
+                            target_folder="${base_folder}/${id1}"
 
-                wa=$(IFS=, ; echo "${wa_list[*]}")
-                ws=$(IFS=, ; echo "${ws_list[*]}")
-                wa_sec=$(for x in "${wa_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
-                ws_sec=$(for x in "${ws_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
+                            if [ -d "$target_folder" ]; then
+                                echo "cleaning stats files"
+                                rm -rf "${target_folder:?}"/*
+                            fi
+                            # Create folder with id in base folder
+                            mkdir -p "$target_folder"
 
-                id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
-                target_folder="${base_folder}/${id1}"
+                            args="-s ${target_folder} \
+                            -wa ${wa} \
+                            -ws ${ws} \
+                            -policy ${policy} \
+                            -e true \
+                            ${common_args}"
 
-                if [ -d "$target_folder" ]; then
-                    echo "cleaning stats files"
-                    rm -rf "${target_folder:?}"/*
+                            log_file="${target_folder}/output.log"                
+                            echo "starting experiment for ${id1} (pane preliminary)"
+
+                            # mvn exec:java -Dexec.mainClass="${main_class}" \
+                            #             -Dexec.args="${args}" \
+                            #             -Dlog4j2.configurationFile=log4j-silent.xml
+                            mvn exec:java -Dexec.mainClass="${main_class}" \
+                                            -Dexec.args="${args}" \
+                                            -Dexec.redirectOutput=true >> "$log_file" 2>&1
+                        done
+                    done
+
+                else
+                # strict/restart
+                    interval=(20000) # ms
+
+                    wa=$(IFS=, ; echo "${wa_list[*]}")
+                    ws=$(IFS=, ; echo "${ws_list[*]}")
+                    wa_sec=$(for x in "${wa_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
+                    ws_sec=$(for x in "${ws_list[@]}"; do echo -n "$((x / 1000)),"; done | sed 's/,$//')
+
+                    id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
+                    target_folder="${base_folder}/${id1}"
+
+                    if [ -d "$target_folder" ]; then
+                        echo "cleaning stats files"
+                        rm -rf "${target_folder:?}"/*
+                    fi
+                
+                    # Create folder with id in base folder
+                    mkdir -p "$target_folder"
+
+                    args="-s ${target_folder} \
+                    -wa ${wa} \
+                    -ws ${ws} \
+                    -p ${interval} \
+                    -policy ${policy} \
+                    -e true \
+                    ${common_args}"
+
+                    log_file="${target_folder}/output.log"                
+                    echo "starting experiment for ${id1}/${policy}/${mode}"
+                    args="${args}"
+
+                    # mvn exec:java -Dexec.mainClass="${main_class}" \
+                    #                 -Dexec.args="${args}" \
+                    #                 -Dlog4j2.configurationFile=log4j-silent.xml
+                    mvn exec:java -Dexec.mainClass="${main_class}" \
+                                    -Dexec.args="${args}" \
+                                    -Dexec.redirectOutput=true >> "$log_file" 2>&1
                 fi
-            
-                # Create folder with id in base folder
-                mkdir -p "$target_folder"
-
-                args="-s ${target_folder} \
-                -wa ${wa} \
-                -ws ${ws} \
-                -p ${interval} \
-                -policy ${policy} \
-                -e true \
-                ${common_args}"
-
-                log_file="${target_folder}/output.log"                
-                echo "starting experiment for ${id1}/${policy}/${mode}"
-                args="${args}"
-
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
-                #                 -Dexec.args="${args}" \
-                #                 -Dlog4j2.configurationFile=log4j-silent.xml
-                mvn exec:java -Dexec.mainClass="${main_class}" \
-                                -Dexec.args="${args}" \
-                                -Dexec.redirectOutput=true >> "$log_file" 2>&1
 
             elif [ "$mode" == "nopane" ]; then
-                for wa_val in "${wa_list[@]}"; do 
-                    for ws_val in "${ws_list[@]}"; do
-                        wa_sec=$((wa_val/1000))
-                        ws_sec=$((ws_val/1000))
+                for wa in "${wa_list[@]}"; do 
+                    for ws in "${ws_list[@]}"; do
+                        wa_sec=$((wa/1000))
+                        ws_sec=$((ws/1000))
                         rate=$((1000000000/nanoSleep))
 
                         id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
@@ -104,8 +143,8 @@ run_exp() {
                         mkdir -p "$target_folder"
 
                         args="-s ${target_folder} \
-                        -wa ${wa_val} \
-                        -ws ${ws_val} \
+                        -wa ${wa} \
+                        -ws ${ws} \
                         -e false \
                         ${common_args}"
 
