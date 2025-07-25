@@ -163,9 +163,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 memoryChange -= pastPane.getSizeInBytes();
                 logger.debug("(before slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
                 pastPane.slideTo(paneStartTime);
-                // tuplesChange += pastPane.getNumberOfTuples();
-                // memoryChange += pastPane.getSizeInBytes();
-                // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
+                tuplesChange += pastPane.getNumberOfTuples();
+                memoryChange += pastPane.getSizeInBytes();
+                logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
 
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
@@ -310,7 +310,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             paneWindowsTotalMetric.record(1);
         }
         logger.debug("(adding the tuple) paneWindowsChange: " + paneWindowsChange + ", totalPaneWindows: " + totalPaneWindows);
-        // memoryChange -= paneWindows.get(k).getSizeInBytes();
+        memoryChange -= paneWindows.get(k).getSizeInBytes();
         logger.debug("(before adding the tuple) memoryChange = " + memoryChange);
         paneWindows.get(k).add(t);
         memoryChange += paneWindows.get(k).getSizeInBytes(); // memory changes caused by adding the tuple
