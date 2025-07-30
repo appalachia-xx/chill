@@ -160,31 +160,6 @@ public class QuerySynthetic {
             } else {
                 throw new IllegalArgumentException("unknown policy: " + policy);
             }
-            
-            // // reconfig thread to switch wa/ws periodically
-            // reconfigThread = new Thread(() -> {
-            //     int index = 1;
-            //     while(true) {
-            //         try {
-            //             Thread.sleep(interval);
-            //         } catch (InterruptedException e) {
-            //             break;
-            //         }
-
-            //         WindowParam param = paramCombos.get(index);
-            //         Operator<TupleInput, TupleCarStops> op = aggRef.get();
-            //         if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-            //             ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-            //             ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-            //             logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-            //         } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-            //             ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-            //             ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-            //             logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-            //         }
-            //         index = (index + 1) % paramCombos.size();
-            //     }
-            // });
         } else {
             long wa = Long.parseLong(cmd.getOptionValue("wa"));
             long ws = Long.parseLong(cmd.getOptionValue("ws"));

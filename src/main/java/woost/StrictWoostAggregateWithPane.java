@@ -48,8 +48,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     // private long totalPaneWindowsRemoved = 0;
     private long totalTuples = 0;
 
-    private Metric paneWindowsChangeMetric;
-    private Metric paneWindowsTotalMetric;
+    private Metric windowsChangeMetric;
+    private Metric windowsTotalMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
@@ -76,8 +76,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         this.currentWA = super.WA;
         
         // Metrics
-        paneWindowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindowsChange", "count");
-        paneWindowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("paneWindowsTotal", "count");
+        windowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsChange", "count");
+        windowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsTotal", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
@@ -113,8 +113,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     @Override
     public void enable() {
         super.enable();
-        paneWindowsChangeMetric.enable();
-        paneWindowsTotalMetric.enable();
+        windowsChangeMetric.enable();
+        windowsTotalMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
@@ -123,8 +123,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     @Override
     public void disable() {
         super.disable();
-        paneWindowsChangeMetric.disable();
-        paneWindowsTotalMetric.disable();
+        windowsChangeMetric.disable();
+        windowsTotalMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
@@ -133,14 +133,14 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     // statistics updates
     long memoryChange;
     long tuplesChange;
-    long paneWindowsChange;
+    long windowsChange;
 
     public List<OUT> processTupleIn1(IN t) {
         logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
-        paneWindowsChange = 0;
+        windowsChange = 0;
         // Create result
         List<OUT> result = new LinkedList<>();
         List<OUT> paneAggregatedResult = new LinkedList<>();
@@ -180,10 +180,10 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
-                    paneWindowsChange--;
+                    windowsChange--;
                 }
-                // logger.debug("keysToremove: " + keysToRemove + ", paneWindowsChange: " + paneWindowsChange);
-                logger.debug("paneWindowsChange = " + paneWindowsChange);
+                // logger.debug("keysToremove: " + keysToRemove + ", windowsChange: " + windowsChange);
+                logger.debug("windowsChange = " + windowsChange);
             }
 
             for (String k: keysToRemove) {
@@ -301,11 +301,11 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             newPane.slideTo(paneStartTime);
             paneWindows.put(k, newPane);
 
-            paneWindowsChange++;
+            windowsChange++;
             totalPaneWindows++;
-            paneWindowsTotalMetric.record(1);
+            windowsTotalMetric.record(1);
         }
-        logger.debug("(adding the tuple) paneWindowsChange: " + paneWindowsChange + ", totalPaneWindows: " + totalPaneWindows);
+        logger.debug("(adding the tuple) windowsChange: " + windowsChange + ", totalPaneWindows: " + totalPaneWindows);
         memoryChange -= paneWindows.get(k).getSizeInBytes();
         logger.debug("(before adding the tuple) memoryChange = " + memoryChange);
         paneWindows.get(k).add(t);
@@ -343,7 +343,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
-        paneWindowsChangeMetric.record(paneWindowsChange);
+        windowsChangeMetric.record(windowsChange);
 
         // logger.debug("final returned result: " + result);
         return result;

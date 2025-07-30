@@ -31,7 +31,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     // private long totalWindowsRemoved = 0;
     private long totalTuples = 0;
 
-    private Metric windowsMetric;
+    private Metric windowsChangeMetric;
     private Metric windowsTotalMetric;
     private Metric tuplesMetric;
     private Metric memoryMetric;
@@ -48,7 +48,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
-        windowsMetric = LiebreContext.userMetrics().newTotalCountMetric("windows", "count");
+        windowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsChange", "count");
         windowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsTotal", "count");
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
@@ -58,7 +58,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     @Override
     public void enable() {
         super.enable();
-        windowsMetric.enable();
+        windowsChangeMetric.enable();
         windowsTotalMetric.enable();
         tuplesMetric.enable();
         memoryMetric.enable();
@@ -68,7 +68,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     @Override
     public void disable() {
         super.disable();
-        windowsMetric.disable();
+        windowsChangeMetric.disable();
         windowsTotalMetric.disable();
         tuplesMetric.disable();
         memoryMetric.disable();
@@ -183,7 +183,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         maxEventTimeMetric.record(t.getTimestamp());
         memoryMetric.record(memoryChange);
         tuplesMetric.record(tuplesChange);
-        windowsMetric.record(windowsChange);
+        windowsChangeMetric.record(windowsChange);
 
         logger.debug("returned result: " + result);
         return result;
