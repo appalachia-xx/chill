@@ -15,6 +15,8 @@ import query.LiebreContext;
 
 public class ThreadCPUMonitor {
 
+    public Logger logger = LogManager.getLogger();
+
     private final Map<Long, String> threadNames;
     private Map<String, TimeMetric> threadStats;
     private final List<String> threadsToMonitor;
@@ -24,8 +26,6 @@ public class ThreadCPUMonitor {
     private Map<String, Long> lastThreadCPUTime;
     private long lastTotalUptime;
     private boolean firstRetrieval;
-
-    public Logger logger = LogManager.getLogger();
 
     public ThreadCPUMonitor(List<String> threadsToMonitor) {
         this.threadNames = new HashMap<>();

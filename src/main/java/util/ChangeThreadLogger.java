@@ -6,8 +6,6 @@ import java.io.PrintWriter;
 import java.time.Instant;
 import java.util.concurrent.locks.ReentrantLock;
 
-// import javax.management.RuntimeErrorException;
-
 public class ChangeThreadLogger {
     private static PrintWriter writer;
     private static final ReentrantLock lock = new ReentrantLock();

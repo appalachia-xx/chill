@@ -15,16 +15,12 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
-import org.apache.logging.log4j.LogManager;
-import org.apache.logging.log4j.Logger;
-
 enum InjectorType {
     FIXEDRATE, REALRATE;
 }
 
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
-    private static final Logger LOGGER = LogManager.getLogger();
     private static final long IDLE_SLEEP = 1000;
     private final String path;
     private BufferedReader reader;
@@ -61,14 +57,14 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     @Override
     public TupleInput get() {
         if (done) {
-            LOGGER.debug("Finished processing input. Sleeping...");
+            logger.debug("Finished processing input. Sleeping...");
             Util.sleep(IDLE_SLEEP);
             return null;
         }
         String t = readNextLine();
         // prevent 'null' from being passed to 'fromReading()'
         if (t == null) {
-            LOGGER.warn("(No more data to read, stop source.) Skipping null input line.");
+            logger.warn("(No more data to read, stop source.) Skipping null input line.");
             done = true;
             return null;
         }
@@ -133,7 +129,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
     private String readNextLine() {
         if (reader == null) {
-            LOGGER.warn("BufferdReader is not initialized. File might be misssing.");
+            logger.warn("BufferdReader is not initialized. File might be misssing.");
             done = true;
             return null;
         }
@@ -152,7 +148,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 nextLine = reader.readLine(); // re-read the first line
             }
         } catch (IOException e) {
-            LOGGER.warn("Text Source failed to read", e);
+            logger.warn("Text Source failed to read", e);
             done = true;
         }
         // done = (nextLine == null);
@@ -187,7 +183,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         try {
             this.reader.close();
         } catch (IOException e) {
-            LOGGER.warn("Problem closing file {}: {}", path, e);
+            logger.warn("Problem closing file {}: {}", path, e);
         }
         throughputMetric.disable();
         injectionRateMetric.disable();
