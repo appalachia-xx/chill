@@ -22,10 +22,10 @@ fi
 # global settings
 duration=(40000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(1000000) # rate=(1000) # t/s
+nanoSleep_list=(0 1000000) # rate=(1000) # t/s
 
-wa_list=(3000 5000) # ms
-ws_list=(13000 30000) # ms
+wa_list=(3000) # ms
+ws_list=(13000) # ms
 
 run_exp() {
     local wa_list=("${!1}")
@@ -38,8 +38,11 @@ run_exp() {
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
-            
-            rate=$((1000000000/nanoSleep))
+            if [ "$nanoSleep" -eq 0 ]; then
+                rate="maxSpeed"
+            else
+                rate=$((1000000000/nanoSleep))
+            fi
 
             common_args="-i ${input_file} \
             -l ${duration} \

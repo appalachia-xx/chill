@@ -20,6 +20,7 @@ enum InjectorType {
 }
 
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
+    public Logger logger = LogManager.getLogger();
 
     private static final long IDLE_SLEEP = 1000;
     private final String path;
@@ -39,8 +40,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long watermarkInterval;
     private long lastEmittedWMTS = -1;
     private long maxEventTime = -1;
-
-    public Logger logger = LogManager.getLogger();
+    private long tsOffsset = 0;
+    private long rewindCount = 0;
 
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval) {
         Validate.notBlank(path, "path");
@@ -51,20 +52,20 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         this.type = type;
         this.nanoSleep = nanoSleep;
         this.watermarkInterval = watermarkInterval;
-        logger.debug("watermarkInterval = " + watermarkInterval);
+        logger.debug("watermarkInterval = " + watermarkInterval + ", injection rate: " + (nanoSleep > 0 ? (1000000000/nanoSleep) + "t/s": "MAX SPEED"));
     }
 
     @Override
     public TupleInput get() {
         if (done) {
-            logger.debug("Finished processing input. Sleeping...");
+            logger.debug("finished processing input, sleeping...");
             Util.sleep(IDLE_SLEEP);
             return null;
         }
         String t = readNextLine();
         // prevent 'null' from being passed to 'fromReading()'
         if (t == null) {
-            logger.warn("(No more data to read, stop source.) Skipping null input line.");
+            logger.warn("(no more data to read, stop source.) skipping null input line.");
             done = true;
             return null;
         }
@@ -73,6 +74,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         if (result == null) {
             return null;
         }
+        // apply tsOffset
+        result.setTimestamp(result.getTimestamp() + tsOffsset);
+
         // update maxEventTime
         if (result.getTimestamp() > maxEventTime) {
             maxEventTime = result.getTimestamp();
@@ -88,19 +92,23 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
         switch (type) {
             case FIXEDRATE:
-                if (lastSendNano == 0) {
-                    lastSendNano = System.nanoTime(); // first tuple
-                } else {
-                    long targetNano = lastSendNano + nanoSleep;
-                    long sleepTime = targetNano - System.nanoTime();
-                    if (sleepTime > 0) {
-                        try {
-                            Thread.sleep(sleepTime / 1000000, (int) (sleepTime % 1000000));
-                        } catch (InterruptedException e) {
-                            Thread.currentThread().interrupt();
+                if (nanoSleep > 0) {
+                    if (lastSendNano == 0) {
+                        lastSendNano = System.nanoTime(); // first tuple
+                    } else {
+                        long targetNano = lastSendNano + nanoSleep;
+                        long sleepTime = targetNano - System.nanoTime();
+                        if (sleepTime > 0) {
+                            try {
+                                Thread.sleep(sleepTime / 1000000, (int) (sleepTime % 1000000));
+                            } catch (InterruptedException e) {
+                                Thread.currentThread().interrupt();
+                            }
                         }
+                        lastSendNano = targetNano;
                     }
-                    lastSendNano = targetNano;
+                } else {
+                    // nanoSleep == 0: don't sleep, send at max speed
                 }
                 break;
             case REALRATE:
@@ -129,7 +137,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
 
     private String readNextLine() {
         if (reader == null) {
-            logger.warn("BufferdReader is not initialized. File might be misssing.");
+            logger.warn("bufferdReader is not initialized, file might be misssing.");
             done = true;
             return null;
         }
@@ -137,18 +145,21 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         String nextLine = null;
         try {
             nextLine = reader.readLine();
-            // logger.debug("Read line from file: " + nextLine);
+            // logger.debug("read the next line from file: " + nextLine);
             if (nextLine == null) {
-                // LOGGER.warn("End of file reached.");
-                // done = true;
                 // only suitable for the FIXEDRATE
-                logger.info("End of the file reached. Rewinding to the beginning...");
-                reader.close(); // close ol BufferdReader
+                rewindCount++;
+                logger.warn("end of the file reached, rewinding to the beginning, rewindCount = " + rewindCount);
+                tsOffsset += maxEventTime + 1;
+                logger.debug("tsOffset updated to: " + tsOffsset);
+
+                reader.close(); // close old BufferdReader
+
                 reader = new BufferedReader(new FileReader(path)); // reopen the file
                 nextLine = reader.readLine(); // re-read the first line
             }
         } catch (IOException e) {
-            logger.warn("Text Source failed to read", e);
+            logger.warn("text source failed to read", e);
             done = true;
         }
         // done = (nextLine == null);
