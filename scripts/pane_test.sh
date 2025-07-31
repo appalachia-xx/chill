@@ -24,8 +24,8 @@ duration=(40000) # ms
 watermark_interval=(200) # ms
 nanoSleep_list=(0 1000000) # rate=(1000) # t/s
 
-wa_list=(3000) # ms
-ws_list=(13000) # ms
+wa_list=(3000 5000) # ms
+ws_list=(13000 30000) # ms
 
 run_exp() {
     local wa_list=("${!1}")
@@ -89,7 +89,7 @@ run_exp() {
 
                 else
                 # strict/restart
-                    interval=(20000) # ms
+                    interval=(10000) # ms
 
                     wa=$(IFS=, ; echo "${wa_list[*]}")
                     ws=$(IFS=, ; echo "${ws_list[*]}")
@@ -132,7 +132,11 @@ run_exp() {
                     for ws in "${ws_list[@]}"; do
                         wa_sec=$((wa/1000))
                         ws_sec=$((ws/1000))
-                        rate=$((1000000000/nanoSleep))
+                        if [ "$nanoSleep" -eq 0 ]; then
+                            rate="maxSpeed"
+                        else
+                            rate=$((1000000000/nanoSleep))
+                        fi
 
                         id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
                         target_folder="${base_folder}/${id1}"

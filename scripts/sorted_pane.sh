@@ -20,9 +20,9 @@ else
 fi
 
 # global settings
-duration=(480000) # ms  
+duration=(120000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(1000000) # rate=(1000) # t/s
+nanoSleep_list=(0 1000000) # rate=(1000) # t/s
 
 wa_list=(1000 3000) # ms
 ws_list=(13000 30000) # ms
@@ -38,8 +38,11 @@ run_exp() {
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
-            
-            rate=$((1000000000/nanoSleep))
+            if [ "$nanoSleep" -eq 0 ]; then
+                rate="maxSpeed"
+            else
+                rate=$((1000000000/nanoSleep))
+            fi
 
             common_args="-i ${input_file} \
             -l ${duration} \
@@ -86,7 +89,7 @@ run_exp() {
 
                 else
                 # strict/restart
-                    interval=(20000) # ms
+                    interval=(30000) # ms
 
                     wa=$(IFS=, ; echo "${wa_list[*]}")
                     ws=$(IFS=, ; echo "${ws_list[*]}")
@@ -129,7 +132,12 @@ run_exp() {
                     for ws in "${ws_list[@]}"; do
                         wa_sec=$((wa/1000))
                         ws_sec=$((ws/1000))
-                        rate=$((1000000000/nanoSleep))
+
+                        if [ "$nanoSleep" -eq 0 ]; then
+                            rate="maxSpeed"
+                        else
+                            rate=$((1000000000/nanoSleep))
+                        fi
 
                         id1="${duration}/${wa_sec}/${ws_sec}/${rate}"
                         target_folder="${base_folder}/${id1}"
@@ -171,15 +179,15 @@ run_exp() {
 run_exp wa_list[@] ws_list[@]
 
 
-wa_list=(4000 6000) # ms
-ws_list=(40000 60000) # ms 
-#run second group
-run_exp wa_list[@] ws_list[@]
+# wa_list=(4000 6000) # ms
+# ws_list=(40000 60000) # ms 
+# #run second group
+# run_exp wa_list[@] ws_list[@]
 
-wa_list=(7000 10000) # ms
-ws_list=(60000 90000) # ms 
-#run third group
-run_exp wa_list[@] ws_list[@]
+# wa_list=(7000 10000) # ms
+# ws_list=(60000 90000) # ms 
+# #run third group
+# run_exp wa_list[@] ws_list[@]
 
 
 echo "all experiments are done"

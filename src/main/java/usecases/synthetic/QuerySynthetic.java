@@ -181,12 +181,16 @@ public class QuerySynthetic {
         threadCPUMonitor.startMonitoring();
         if (reconfigThread != null) reconfigThread.start();
 
+        // logger.debug("experimentLength = " + experimentLength);
         Util.sleep(experimentLength);
 
-        q.deActivate();
         threadCPUMonitor.stopMonitoring();
+        q.deActivate();
         if (reconfigThread != null) reconfigThread.interrupt();
         ChangeThreadLogger.close();
+
+        logger.debug("experiment finished, exiting JVM");
+        System.exit(0); // force JVM to exit
     }
 
     private static Thread createReconfigThread(List<WindowParam> paramCombos, long interval,
