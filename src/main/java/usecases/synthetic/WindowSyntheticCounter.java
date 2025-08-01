@@ -66,7 +66,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     public void add (TupleInput t) {
-        String k = String.valueOf(t.getKey());
+        String k = String.valueOf(t.getKey()); // Vincenzo 250801: getKey returns a String already, why do you invoke valueOf?
         // keyCounts.put(k, keyCounts.getOrDefault(k, 0) + 1);
         List<Long> list = keyCounts.get(k);
         if (list == null) {
@@ -78,6 +78,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         getLastAddedTs = t.getTimestamp();
     }
 
+    // Vincenzo 250801: TupleCarStops as a name for the Synthetic usecase not the best, but maybe not a problem (just remember you might be need to get back to this code in the future, make your life simple)
     public TupleCarStops getAggregatedResult() {
         return null; // aggregation will happen in mergeSlidingWin
     }
