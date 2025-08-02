@@ -79,7 +79,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         getLastAddedTs = t.getTimestamp();
     }
 
-    // only for nopane Aggregate
+    // only for nopane
     public TupleCarStops getAggregatedResult() {
         long count = 0;
         for (List<Long> timestamps: keyCounts.values()) {

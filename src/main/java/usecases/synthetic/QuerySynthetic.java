@@ -164,6 +164,8 @@ public class QuerySynthetic {
             long wa = Long.parseLong(cmd.getOptionValue("wa"));
             long ws = Long.parseLong(cmd.getOptionValue("ws"));
             
+            // Vincenzo 250801: WindowSyntheticCounter defines not getAggregatedResult, it says it uses mergeSlidingWin, but this baseline should not use panes. Maybe it is just unfortunate naming, but are you sure this baseline is indeed doing what it should?
+            // Vincenzo 250801: Maybe I am missing something, but WoostAggregate never calls getAggregatedResult, only getAggregatedResultPerKey, so are you sure the baseline is correct?
             agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter()));
             logger.debug("using WoostAggregate with fixed wa/ws: " + wa + "/" + ws);
         }
