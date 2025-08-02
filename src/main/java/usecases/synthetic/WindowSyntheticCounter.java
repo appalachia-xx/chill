@@ -25,6 +25,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     // Map<String, Integer> keyCounts = new HashMap<>();
     Map<String, List<Long>> keyCounts = new HashMap<>(); // save all ts for each key
     long currentWinLeftBoundary;
+    String key;
     long getLastAddedTs;
     // for the latency
     transient long latestStimulus;
@@ -66,7 +67,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     public void add (TupleInput t) {
-        String k = String.valueOf(t.getKey());
+        String k = t.getKey();
         // keyCounts.put(k, keyCounts.getOrDefault(k, 0) + 1);
         List<Long> list = keyCounts.get(k);
         if (list == null) {
@@ -78,8 +79,16 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         getLastAddedTs = t.getTimestamp();
     }
 
+    // only for nopane Aggregate
     public TupleCarStops getAggregatedResult() {
-        return null; // aggregation will happen in mergeSlidingWin
+        long count = 0;
+        for (List<Long> timestamps: keyCounts.values()) {
+            count += timestamps.size();
+        }
+        if (count == 0) {
+            return null;
+        }
+        return new TupleCarStops(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
     }
 
     public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
@@ -131,7 +140,9 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         return keyCounts;
     }
 
-    public void setKey(String key) {}
+    public void setKey(String key) {
+        this.key = key;
+    }
 
     public void setInstanceNumber(int n) {}
 

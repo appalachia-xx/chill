@@ -120,10 +120,14 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     logger.debug("processing windows: " + windows);
                     // retrieve aggregated results from each active window
                     e1.getValue().setLatestStimulus(t.getStimulus());
-                    List<OUT> outList = e1.getValue().getAggregatedResultPerKey(watermarkEarliestWinLeftBoundary, t.getStimulus());
-                    result.addAll(outList);
-                    // logger.debug("result: " + result);
-    
+                    // List<OUT> outList = e1.getValue().getAggregatedResultPerKey(watermarkEarliestWinLeftBoundary, t.getStimulus());
+                    // result.addAll(outList);
+                    OUT outT = e1.getValue().getAggregatedResult();
+                    if (outT != null) {
+                        result.add(outT);
+                        logger.debug("result: " + result);
+                    }
+                    
                     tuplesChange -= e1.getValue().getNumberOfTuples();
                     memoryChange -= e1.getValue().getSizeInBytes();
                     logger.debug("(before slideTo) tupleChanges = " + tuplesChange + ", memoryChange = " + memoryChange);
