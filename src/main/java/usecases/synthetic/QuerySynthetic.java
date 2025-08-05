@@ -67,6 +67,8 @@ public class QuerySynthetic {
         options.addOption("p", "period", true, "Interval in ms for switching wa/ws");
         options.addOption("policy", "policy", true, "Reconfiguration policy");
         options.addOption("watermark", "watermarkInterval", true, "watermark interval");
+        options.addOption("initialwa", "initialwa", true, "Initial window size for the experiment");
+        options.addOption("initialws", "initialws", true, "initial window size for the experiment");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -82,6 +84,7 @@ public class QuerySynthetic {
         long nanoSleep = Long.valueOf(cmd.getOptionValue("n", String.valueOf(0)));
         String policy = cmd.getOptionValue("policy", "restart").toLowerCase();
         long watermarkInterval = Long.parseLong(cmd.getOptionValue("watermark"));
+
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
@@ -99,6 +102,8 @@ public class QuerySynthetic {
         if (paneEnabled) {
             List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
             List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
+            long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
+            long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
             // long interval = Long.parseLong(cmd.getOptionValue("p"));
 
             if (waList.isEmpty() || wsList.isEmpty()) {
@@ -113,15 +118,16 @@ public class QuerySynthetic {
                 }
             }
             // use the first combo for initial config
-            WindowParam initialParam = paramCombos.get(0);
+            // WindowParam initialParam = paramCombos.get(0);
+            WindowParam initialParam = new WindowParam(initialwa, initialws);
 
             if (policy.equals("strict")) {
-                long interval = Long.parseLong(cmd.getOptionValue("p"));
+                // long interval = Long.parseLong(cmd.getOptionValue("p"));
                 // generate general pane pattern for all (wa, ws) pairs
-                List<int[]> wawsListForPaneGenerator = paramCombos.stream()
+                List<int[]> wawsListForStrictPaneGenerator = paramCombos.stream()
                     .map(p -> new int[]{(int)p.wa, (int)p.ws})
                     .collect(Collectors.toList());
-                StrictPanePatternGenerator.init(wawsListForPaneGenerator);
+                StrictPanePatternGenerator.init(wawsListForStrictPaneGenerator);
                 logger.debug("StrictPanePatternGenerator initialized with " + policy + " policy");
 
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -129,13 +135,14 @@ public class QuerySynthetic {
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS));
-                logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+                logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
 
                 // reconfig thread
                 aggRef.set(agg);
-                reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
+                reconfigThread = null;
+                // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("restart")) {
-                long interval = Long.parseLong(cmd.getOptionValue("p"));
+                // long interval = Long.parseLong(cmd.getOptionValue("p"));
                 logger.debug("skipping StrictPanePatternGenrator initialization for policy " + policy);
 
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -146,7 +153,8 @@ public class QuerySynthetic {
 
                 // reconfig thread
                 aggRef.set(agg);
-                reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
+                reconfigThread = null;
+                // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("preliminary")) {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
@@ -191,36 +199,36 @@ public class QuerySynthetic {
         if (reconfigThread != null) reconfigThread.interrupt();
         ChangeThreadLogger.close();
 
-        logger.debug("experiment finished, exiting JVM");
-        System.exit(0); // force JVM to exit
+        // logger.debug("experiment finished, exiting JVM");
+        // System.exit(0); // force JVM to exit
     }
 
-    private static Thread createReconfigThread(List<WindowParam> paramCombos, long interval,
-    AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef, String policy) {
-        // reconfig thread to switch wa/ws periodically
-        return new Thread(() -> {
-            int index = 1;
-            while(true) {
-                try {
-                    Thread.sleep(interval);
-                } catch (InterruptedException e) {
-                    break;
-                }
+    // private static Thread createReconfigThread(List<WindowParam> paramCombos, long interval,
+    // AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef, String policy) {
+    //     // reconfig thread to switch wa/ws periodically
+    //     return new Thread(() -> {
+    //         int index = 1;
+    //         while(true) {
+    //             try {
+    //                 Thread.sleep(interval);
+    //             } catch (InterruptedException e) {
+    //                 break;
+    //             }
 
-                WindowParam param = paramCombos.get(index);
-                Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                    ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-                    ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                    ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-                    ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                }
-                index = (index + 1) % paramCombos.size();
-            }
-        });
-    }
+    //             WindowParam param = paramCombos.get(index);
+    //             Operator<TupleInput, TupleCarStops> op = aggRef.get();
+    //             if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+    //                 ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
+    //                 ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+    //                 logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+    //             } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+    //                 ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
+    //                 ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+    //                 logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+    //             }
+    //             index = (index + 1) % paramCombos.size();
+    //         }
+    //     });
+    // }
 
 }

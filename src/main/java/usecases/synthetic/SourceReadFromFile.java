@@ -52,7 +52,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         this.type = type;
         this.nanoSleep = nanoSleep;
         this.watermarkInterval = watermarkInterval;
-        logger.debug("watermarkInterval = " + watermarkInterval + ", injection rate: " + (nanoSleep > 0 ? (1000000000/nanoSleep) + "t/s": "MAX SPEED"));
+        logger.debug("watermarkInterval = " + watermarkInterval + ", injection rate: " + (nanoSleep > 0 ? (1000000000/nanoSleep) + " t/s": "MAX SPEED"));
     }
 
     @Override
