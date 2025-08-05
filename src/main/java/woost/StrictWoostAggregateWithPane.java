@@ -321,7 +321,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
-                if (entry.getKey() < earliestWinLeftBoundary) {
+                if (entry.getKey() <= cleanupThreshold) {
                     iterToRemove.remove();
                 }
             }   
