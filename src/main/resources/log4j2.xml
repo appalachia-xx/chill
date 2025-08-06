@@ -54,6 +54,9 @@
         <Logger name="util.StrictPanePatternGenerator" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+        <Logger name="util.PaneSizeGenerator" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
         <Logger name="util.ThreadCPUMonitor" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>

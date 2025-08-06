@@ -32,6 +32,7 @@ import query.Query;
 import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
 import util.ThreadCPUMonitor;
+
 import woost.WoostAggregate;
 import woost.WoostAggregateWithPane;
 import woost.RestartWoostAggregateWithPane;
@@ -122,19 +123,17 @@ public class QuerySynthetic {
             WindowParam initialParam = new WindowParam(initialwa, initialws);
 
             if (policy.equals("strict")) {
-                // long interval = Long.parseLong(cmd.getOptionValue("p"));
                 // generate general pane pattern for all (wa, ws) pairs
-                List<int[]> wawsListForStrictPaneGenerator = paramCombos.stream()
-                    .map(p -> new int[]{(int)p.wa, (int)p.ws})
-                    .collect(Collectors.toList());
-                StrictPanePatternGenerator.init(wawsListForStrictPaneGenerator);
-                logger.debug("StrictPanePatternGenerator initialized with " + policy + " policy");
-
+                // List<int[]> wawsListForStrictPaneGenerator = paramCombos.stream()
+                //     .map(p -> new int[]{(int)p.wa, (int)p.ws})
+                //     .collect(Collectors.toList());
+                // StrictPanePatternGenerator.init(wawsListForStrictPaneGenerator);
+                logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS, waList, wsList));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
 
                 // reconfig thread
@@ -142,9 +141,7 @@ public class QuerySynthetic {
                 reconfigThread = null;
                 // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("restart")) {
-                // long interval = Long.parseLong(cmd.getOptionValue("p"));
-                logger.debug("skipping StrictPanePatternGenrator initialization for policy " + policy);
-
+                logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
@@ -172,8 +169,6 @@ public class QuerySynthetic {
             long wa = Long.parseLong(cmd.getOptionValue("wa"));
             long ws = Long.parseLong(cmd.getOptionValue("ws"));
             
-            // Vincenzo 250801: WindowSyntheticCounter defines not getAggregatedResult, it says it uses mergeSlidingWin, but this baseline should not use panes. Maybe it is just unfortunate naming, but are you sure this baseline is indeed doing what it should?
-            // Vincenzo 250801: Maybe I am missing something, but WoostAggregate never calls getAggregatedResult, only getAggregatedResultPerKey, so are you sure the baseline is correct?
             agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter()));
             logger.debug("using WoostAggregate with fixed wa/ws: " + wa + "/" + ws);
         }
@@ -189,46 +184,12 @@ public class QuerySynthetic {
 
         q.activate();
         threadCPUMonitor.startMonitoring();
-        if (reconfigThread != null) reconfigThread.start();
 
-        // logger.debug("experimentLength = " + experimentLength);
         Util.sleep(experimentLength);
 
         threadCPUMonitor.stopMonitoring();
         q.deActivate();
-        if (reconfigThread != null) reconfigThread.interrupt();
         ChangeThreadLogger.close();
-
-        // logger.debug("experiment finished, exiting JVM");
-        // System.exit(0); // force JVM to exit
     }
-
-    // private static Thread createReconfigThread(List<WindowParam> paramCombos, long interval,
-    // AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef, String policy) {
-    //     // reconfig thread to switch wa/ws periodically
-    //     return new Thread(() -> {
-    //         int index = 1;
-    //         while(true) {
-    //             try {
-    //                 Thread.sleep(interval);
-    //             } catch (InterruptedException e) {
-    //                 break;
-    //             }
-
-    //             WindowParam param = paramCombos.get(index);
-    //             Operator<TupleInput, TupleCarStops> op = aggRef.get();
-    //             if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-    //                 ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-    //                 ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-    //                 logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-    //             } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-    //                 ChangeThreadLogger.log("QuerySynthetic-call", param.wa, param.ws);
-    //                 ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-    //                 logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-    //             }
-    //             index = (index + 1) % paramCombos.size();
-    //         }
-    //     });
-    // }
 
 }
