@@ -90,7 +90,7 @@ public class PaneSizeGenerator {
             for (long[] pane: panes) {
                 paneSTs.add(pane[0]);
             }
-            logger.debug("paneSTs for window [" + winStart + "," + winEnd + "): " + paneSTs);
+            // logger.debug("paneSTs for window [" + winStart + "," + winEnd + "): " + paneSTs);
             loggedWins.add(loggedWinKey);
         }
 
@@ -102,7 +102,7 @@ public class PaneSizeGenerator {
                 targetPaneST = paneST;
             }
         }
-        logger.debug("paneStartTime: " + targetPaneST);
+        // logger.debug("paneStartTime: " + targetPaneST);
         
         return targetPaneST;
     }

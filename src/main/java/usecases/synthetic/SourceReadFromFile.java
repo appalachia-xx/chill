@@ -27,7 +27,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private BufferedReader reader;
     private volatile boolean done = false;
     private boolean enabled;
-    private Metric throughputMetric;
+    // private Metric throughputMetric;
     private Metric injectionRateMetric;
 
     private Random r;
@@ -42,11 +42,12 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long maxEventTime = -1;
     private long tsOffsset = 0;
     private long rewindCount = 0;
+    // private long lastRoundMaxEventTime = -1;
 
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval) {
         Validate.notBlank(path, "path");
         this.path = path;
-        throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
+        // throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         r = new Random();
         this.type = type;
@@ -122,7 +123,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             default:
                 break;
         }
-        throughputMetric.record(1);
+        // throughputMetric.record(1);
 
         // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
         if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
@@ -150,8 +151,10 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 // only suitable for the FIXEDRATE
                 rewindCount++;
                 logger.warn("end of the file reached, rewinding to the beginning, rewindCount = " + rewindCount);
-                tsOffsset += maxEventTime + 1;
-                logger.debug("tsOffset updated to: " + tsOffsset);
+                
+                long offsetToAdd = maxEventTime - tsOffsset + 1;
+                tsOffsset += offsetToAdd;
+                logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffsset);
 
                 reader.close(); // close old BufferdReader
 
@@ -179,7 +182,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             throw new IllegalArgumentException(String.format("File not found: %s", path));
         }
         this.enabled = true;
-        throughputMetric.enable();
+        // throughputMetric.enable();
         injectionRateMetric.enable();
     }
 
@@ -196,7 +199,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         } catch (IOException e) {
             logger.warn("Problem closing file {}: {}", path, e);
         }
-        throughputMetric.disable();
+        // throughputMetric.disable();
         injectionRateMetric.disable();
     }
 

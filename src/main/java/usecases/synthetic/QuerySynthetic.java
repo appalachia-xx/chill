@@ -187,9 +187,12 @@ public class QuerySynthetic {
 
         Util.sleep(experimentLength);
 
+        ChangeThreadLogger.close();
         threadCPUMonitor.stopMonitoring();
         q.deActivate();
-        ChangeThreadLogger.close();
+
+        // logger.debug("experiment finished, exiting JVM");
+        // System.exit(0); // force JVM to exit
     }
 
 }

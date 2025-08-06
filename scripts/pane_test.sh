@@ -4,7 +4,7 @@
 usecase=$1 # linearroad/synthetic
 sort=$2 # sorted/unsorted
 policy=$3 # strict/restart/preliminary
-mode=$4 # pane/nopane
+mode=$4 # pane/sw (single window)
 
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
 
@@ -20,9 +20,9 @@ else
 fi
 
 # global settings
-duration=(40000) # ms  
+duration=(30000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(1000000) # rate=(1000) # t/s
+nanoSleep_list=(0 200000) # rate=(1000) # t/s
 repetition_list=(1)
 
 wa_list=(3000) # ms
@@ -37,7 +37,7 @@ was=$(IFS=, ; echo "${wa_list[*]}")
 wss=$(IFS=, ; echo "${ws_list[*]}")
 
 run_exp() {
-    if [ "$mode" == "nopane" ]; then
+    if [ "$mode" == "sw" ]; then
         policy="nopolicy"
     fi
 
@@ -46,7 +46,7 @@ run_exp() {
         for nanoSleep in "${nanoSleep_list[@]}"; do
             for repetition in "${repetition_list[@]}"; do
                 if [ "$nanoSleep" -eq 0 ]; then
-                    rate="maxSpeed"
+                    rate="flowControl"
                 else
                     rate=$((1000000000/nanoSleep))
                 fi

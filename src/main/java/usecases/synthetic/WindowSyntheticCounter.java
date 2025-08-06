@@ -41,7 +41,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     public boolean isEmpty() {
-        logger.debug("isEmpty() returns " + keyCounts.isEmpty() + " with keyCounts: " + keyCounts);
+        // logger.debug("isEmpty() returns " + keyCounts.isEmpty() + " with keyCounts: " + keyCounts);
         return keyCounts.isEmpty();
     }
 
@@ -63,7 +63,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
                 // logger.debug("remove keys: " + entry.getKey());
             }
         }
-        logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
+        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
     public void add (TupleInput t) {
