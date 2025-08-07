@@ -23,7 +23,7 @@ fi
 duration=(120000) # ms  
 watermark_interval=(200) # ms
 nanoSleep_list=(0 1000000 500000) # rate=(1000) # t/s
-repetition_list=(1 2 3 4 5)
+repetition_list=(1 2 3)
 
 wa_list=(3000 5000) # ms
 ws_list=(13000 30000) # ms
