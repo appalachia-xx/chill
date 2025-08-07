@@ -20,9 +20,9 @@ else
 fi
 
 # global settings
-duration=(30000) # ms  
+duration=(20000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(0 200000) # rate=(1000) # t/s
+nanoSleep_list=(0) # rate=(1000) # t/s
 repetition_list=(1)
 
 wa_list=(3000) # ms

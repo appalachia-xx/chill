@@ -125,13 +125,13 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         }
         // throughputMetric.record(1);
 
-        // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
-        if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
-            TupleInput watermark = TupleInput.newWatermark(maxEventTime);
-            lastEmittedWMTS = System.currentTimeMillis();
-            // logger.info("Source emitted watermark: " + watermark.getTimestamp());
-            return watermark; // not counted in the injectionrate
-        }
+        // // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
+        // if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
+        //     TupleInput watermark = TupleInput.newWatermark(maxEventTime);
+        //     lastEmittedWMTS = System.currentTimeMillis();
+        //     // logger.info("Source emitted watermark: " + watermark.getTimestamp());
+        //     return watermark; // not counted in the injectionrate
+        // }
         injectionRateMetric.record(1);
         return result;
     }
