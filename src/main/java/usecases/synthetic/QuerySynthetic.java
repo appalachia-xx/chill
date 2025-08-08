@@ -94,7 +94,7 @@ public class QuerySynthetic {
 
         AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;
-        Thread reconfigThread = null;
+        // Thread reconfigThread = null;
 
         ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
         ThreadCPUMonitor threadCPUMonitor = new ThreadCPUMonitor(Arrays.asList("in", "agg","out"));
@@ -119,15 +119,9 @@ public class QuerySynthetic {
                 }
             }
             // use the first combo for initial config
-            // WindowParam initialParam = paramCombos.get(0);
             WindowParam initialParam = new WindowParam(initialwa, initialws);
 
             if (policy.equals("strict")) {
-                // generate general pane pattern for all (wa, ws) pairs
-                // List<int[]> wawsListForStrictPaneGenerator = paramCombos.stream()
-                //     .map(p -> new int[]{(int)p.wa, (int)p.ws})
-                //     .collect(Collectors.toList());
-                // StrictPanePatternGenerator.init(wawsListForStrictPaneGenerator);
                 logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
@@ -137,8 +131,8 @@ public class QuerySynthetic {
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
 
                 // reconfig thread
-                aggRef.set(agg);
-                reconfigThread = null;
+                // aggRef.set(agg);
+                // reconfigThread = null;
                 // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
@@ -149,8 +143,8 @@ public class QuerySynthetic {
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
 
                 // reconfig thread
-                aggRef.set(agg);
-                reconfigThread = null;
+                // aggRef.set(agg);
+                // reconfigThread = null;
                 // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("preliminary")) {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -159,8 +153,8 @@ public class QuerySynthetic {
                     "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter()));
                 
                 // no reconfig
-                aggRef.set(agg);
-                reconfigThread = null;
+                // aggRef.set(agg);
+                // reconfigThread = null;
                 logger.debug("using WoostAggregateWithPane with fixed wa/ws: " + initialParam.wa + "/" + initialParam.ws + " for policy " + policy);
             } else {
                 throw new IllegalArgumentException("unknown policy: " + policy);
@@ -168,6 +162,7 @@ public class QuerySynthetic {
         } else {
             long wa = Long.parseLong(cmd.getOptionValue("wa"));
             long ws = Long.parseLong(cmd.getOptionValue("ws"));
+            ChangeThreadLogger.log("QuerySynthetic-init", wa, ws);
             
             agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter()));
             logger.debug("using WoostAggregate with fixed wa/ws: " + wa + "/" + ws);

@@ -1,9 +1,11 @@
 package util;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -21,7 +23,8 @@ public class PaneSizeGenerator {
 
     private final List<Long> waList;
     private final List<Long> wsList;
-    private final Set<String> loggedWins = new HashSet<>();
+    // private final Set<String> loggedWins = new HashSet<>();
+    // private final Map<String, List<long[]>> winPaneCache = new HashMap<>();
 
     public PaneSizeGenerator(List<Long> waList, List<Long> wsList) {
         this.waList = waList;
@@ -42,69 +45,83 @@ public class PaneSizeGenerator {
     }
 
     public long getNextPaneST(long ts) {
-        List<Long> nextPaneSTCands = new ArrayList<>();
-
+        long minStart = Long.MAX_VALUE;
         for (long wa: waList) {
             long nextWinStart = nextWinStart(wa, ts);
-            nextPaneSTCands.add(nextWinStart);
-            // logger.debug("nextPaneSTCands: " + nextPaneSTCands + " for wa: " + wa);
+            if (nextWinStart < minStart) {
+                minStart = nextWinStart;
+            }
+            // logger.debug("min nextPaneSTCands: " + minStart + " for wa: " + wa);
         }
 
+        long minEnd = Long.MAX_VALUE;
         for (long wa: waList) {
             for (long ws: wsList) {
                 long nextWinEnd = getEarliestWinStartTS(wa, ws, ts) + ws;
-                nextPaneSTCands.add(nextWinEnd);
+                if (nextWinEnd < minEnd) {
+                    minEnd = nextWinEnd;
+                }
             }
         }
 
-        long nextPaneST = nextPaneSTCands.stream().min(Long::compare).orElse(Long.MAX_VALUE);
-        // logger.debug("finalNextPaneSTCands: " + nextPaneSTCands + ", nextPaneST: " + nextPaneST + " (minNextPaneSTCands)");
+        long nextPaneST = Math.min(minStart, minEnd);
+        // logger.debug("min nextWinStart: " + minStart + ", min nextWinEnd: " + minEnd + ", nextPaneST: " + nextPaneST);
         return nextPaneST;
     }
 
-    public List<long[]> panesForWin(long wa, long ws, long ts) {
-        long earliestWinStart = getEarliestWinStartTS(wa, ws, ts);
-        long winEnd = earliestWinStart + ws;
-        // logger.debug("(ts=" + ts + ") (wa=" + wa + ", ws=" + ws + ") in window: [" + earliestWinStart + "," + winEnd + ")");
+    // public List<long[]> panesForWin(long wa, long ws, long earliestWinStart) {
+    //     // long earliestWinStart = getEarliestWinStartTS(wa, ws, ts);
+    //     String cacheKey = wa + "-" + ws + "-" + earliestWinStart;
+    //     // check if already cached
+    //     if (winPaneCache.containsKey(cacheKey)) {
+    //         return winPaneCache.get(cacheKey);
+    //     }
 
-        List<long[]> panes = new ArrayList<>();
-        long paneST = earliestWinStart;
+    //     long winEnd = earliestWinStart + ws;
+    //     // logger.debug("(ts=" + ts + ") (wa=" + wa + ", ws=" + ws + ") in window: [" + earliestWinStart + "," + winEnd + ")");
+    //     List<long[]> panes = new ArrayList<>();
+    //     long paneST = earliestWinStart;
 
-        while (paneST < winEnd) {
+    //     while (paneST < winEnd) {
+    //         long nextPaneST = getNextPaneST(paneST);
+    //         panes.add(new long[]{paneST, nextPaneST});
+    //         paneST = nextPaneST;
+    //     }
+
+    //     winPaneCache.put(cacheKey, panes); // store in chche
+    //     return panes;
+    // }
+
+    public Long getPaneSTsForWin(long wa, long ws, long slidingWinStart, long ts) {
+    //     List<long[]> panes = panesForWin(wa, ws, slidingWinStart);
+
+    //     Long targetPaneST = null;
+    //     for (long[] pane: panes) {
+    //         long paneST = pane[0];
+    //         long paneEnd = pane[1];
+    //         if (ts >= paneST && ts < paneEnd) {
+    //             targetPaneST = paneST;
+    //             // logger.debug("paneStartTime: " + targetPaneST);
+    //             return targetPaneST;
+    //         }
+    //     }
+    //     return null;
+    // }
+        // logger.debug("slidingwinStart: "+ slidingWinStart);
+        long winEnd = slidingWinStart + ws;
+        if (ts < slidingWinStart || ts >= winEnd) {
+            throw new IllegalArgumentException("ts " + ts + " is outside window [" + slidingWinStart + "," + winEnd + ")");
+        }
+
+        long paneST = slidingWinStart;
+        while(true) {
             long nextPaneST = getNextPaneST(paneST);
-            panes.add(new long[]{paneST, nextPaneST});
+            if (ts < nextPaneST) {
+                logger.debug("paneStartTime: " + paneST);
+                return paneST;
+            }
             paneST = nextPaneST;
         }
-
-        return panes;
-    }
-
-    public Long getPaneSTsForWin(long wa, long ws, long ts) {
-        List<long[]> panes = panesForWin(wa, ws, ts);
-        long winStart = panes.get(0)[0]; // start time of the first pane
-        long winEnd = panes.get(panes.size()-1)[1]; // end time of the last pane
-
-        String loggedWinKey = wa + "-" + ws + "-" + winStart;
-        if (!loggedWins.contains(loggedWinKey)) {
-            List<Long> paneSTs = new ArrayList<>();
-            for (long[] pane: panes) {
-                paneSTs.add(pane[0]);
-            }
-            // logger.debug("paneSTs for window [" + winStart + "," + winEnd + "): " + paneSTs);
-            loggedWins.add(loggedWinKey);
-        }
-
-        Long targetPaneST = null;
-        for (long[] pane: panes) {
-            long paneST = pane[0];
-            long paneEnd = pane[1];
-            if (ts >= paneST && ts < paneEnd) {
-                targetPaneST = paneST;
-            }
-        }
-        // logger.debug("paneStartTime: " + targetPaneST);
-        
-        return targetPaneST;
     }
 }
 

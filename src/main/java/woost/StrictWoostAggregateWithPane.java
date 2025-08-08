@@ -162,7 +162,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + currentWS));
 
-        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, latestTimestamp);
+        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, slidingWinStart, latestTimestamp);
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
@@ -198,7 +198,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
             }
             
-            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
             globalPaneResults.putAll(paneResultMap);
             // logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;

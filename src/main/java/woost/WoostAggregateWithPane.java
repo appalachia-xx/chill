@@ -145,7 +145,7 @@ public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple>
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + currentWS));
         
-        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, latestTimestamp);
+        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, slidingWinStart, latestTimestamp);
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
