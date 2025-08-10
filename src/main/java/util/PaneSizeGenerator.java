@@ -1,11 +1,7 @@
 package util;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Set;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
@@ -23,13 +19,14 @@ public class PaneSizeGenerator {
 
     private final List<Long> waList;
     private final List<Long> wsList;
-    // private final Set<String> loggedWins = new HashSet<>();
-    // private final Map<String, List<long[]>> winPaneCache = new HashMap<>();
+    //to measure how long this algorithm takes in average for each call
+    private final AtomicLong totalNanos = new AtomicLong(0);
+    private final AtomicLong calls = new AtomicLong(0);
 
     public PaneSizeGenerator(List<Long> waList, List<Long> wsList) {
         this.waList = waList;
         this.wsList = wsList;
-        logger.debug("waList:" + waList + ", wsList: " + wsList);
+        // logger.debug("waList:" + waList + ", wsList: " + wsList);
     }
 
     public long getEarliestWinStartTS(long wa, long ws, long ts) {
@@ -107,21 +104,42 @@ public class PaneSizeGenerator {
     //     }
     //     return null;
     // }
-        // logger.debug("slidingwinStart: "+ slidingWinStart);
-        long winEnd = slidingWinStart + ws;
-        if (ts < slidingWinStart || ts >= winEnd) {
-            throw new IllegalArgumentException("ts " + ts + " is outside window [" + slidingWinStart + "," + winEnd + ")");
-        }
-
-        long paneST = slidingWinStart;
-        while(true) {
-            long nextPaneST = getNextPaneST(paneST);
-            if (ts < nextPaneST) {
-                logger.debug("paneStartTime: " + paneST);
-                return paneST;
+        long start = System.nanoTime();
+        try {
+            // logger.debug("slidingwinStart: "+ slidingWinStart);
+            long winEnd = slidingWinStart + ws;
+            if (ts < slidingWinStart || ts >= winEnd) {
+                throw new IllegalArgumentException("ts " + ts + " is outside window [" + slidingWinStart + "," + winEnd + ")");
             }
-            paneST = nextPaneST;
+
+            long paneST = slidingWinStart;
+            while(true) {
+                long nextPaneST = getNextPaneST(paneST);
+                if (ts < nextPaneST) {
+                    // logger.debug("paneStartTime: " + paneST);
+                    return paneST;
+                }
+                paneST = nextPaneST;
+            }
+        } finally {
+            long duration = System.nanoTime() - start;
+            totalNanos.addAndGet(duration);
+            calls.incrementAndGet();
         }
+        
+    }
+
+    public double getAvgCallNanos() {
+        long count = calls.get();
+        return count == 0 ? 0.0 : ((double) totalNanos.get()) / count;
+    }
+
+    public long getCallCount() {
+        return calls.get();
+    }
+
+    public void logAvgMillsPerCall() {
+        logger.debug("(PaneSizeGenerator) AvgNanos: " + getAvgCallNanos() + ", callCount: " + getCallCount() + ", in totalNanos: " + totalNanos.get());
     }
 }
 

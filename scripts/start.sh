@@ -4,7 +4,6 @@
 # bash -x ./scripts/sorted_pane.sh synthetic sorted strict pane
 
 ./scripts/sorted_pane.sh synthetic sorted _ sw
-./scripts/sorted_pane.sh synthetic sorted preliminary pane
 ./scripts/sorted_pane.sh synthetic sorted restart pane
 ./scripts/sorted_pane.sh synthetic sorted strict pane
 

@@ -25,7 +25,8 @@ import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
 // import util.RestartPanePatternGenerator;
-import util.PaneSizeGenerator;
+// import util.PaneSizeGenerator;
+import util.PaneCalculator;
 import util.WatermarkTuple;
 
 @SuppressWarnings("unchecked")
@@ -53,7 +54,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
     private volatile long currentWS;
     private volatile long currentWA;
-    private final PaneSizeGenerator paneSizeGenerator;
+    // private final PaneSizeGenerator paneSizeGenerator;
+    private final PaneCalculator paneCalculator;
 
     public Logger logger = LogManager.getLogger();
     
@@ -69,7 +71,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         this.aggregateWindow = aggregateWindow;
         this.currentWS = super.WS;
         this.currentWA = super.WA;
-        this.paneSizeGenerator = new PaneSizeGenerator(Collections.singletonList(currentWA), Collections.singletonList(currentWS));
+        // this.paneSizeGenerator = new PaneSizeGenerator(Collections.singletonList(currentWA), Collections.singletonList(currentWS));
+        this.paneCalculator = new PaneCalculator(new long[]{currentWA}, new long[]{currentWS});
         
         // Metrics
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
@@ -105,6 +108,9 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
     @Override
     public void disable() {
+        // paneSizeGenerator.logAvgMillsPerCall();
+        paneCalculator.logAvgMillsPerCall();
+
         super.disable();
         throughputMetric.disable();
         windowsChangeMetric.disable();
@@ -143,7 +149,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     iterToRemove.remove();
                 }
             }   
-            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
@@ -154,7 +160,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + currentWS));
 
-        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, slidingWinStart, latestTimestamp);
+        // long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, slidingWinStart, latestTimestamp);
+        long paneStartTime = paneCalculator.getPaneStartRestart(currentWA, currentWS, latestTimestamp);
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
@@ -191,7 +198,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
             }
             
-            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
             globalPaneResults.putAll(paneResultMap);
             // logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;
@@ -218,7 +225,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // only keep the #state of currentWS
                 long cleanupThreshold = lastPaneStart - currentWS;
                 if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
-                    logger.debug("derring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd (" + (earliestWinLeftBoundary + currentWS) + ") - currentWS (" + currentWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                    // logger.debug("derring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd (" + (earliestWinLeftBoundary + currentWS) + ") - currentWS (" + currentWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
                     pendingCleanupThreshold = cleanupThreshold;
                 }
 
@@ -258,7 +265,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.record(tuplesChange);
         windowsChangeMetric.record(windowsChange);
 
-        logger.debug("final returned result: " + result);
+        // logger.debug("final returned result: " + result);
         return result;
     }
 }
