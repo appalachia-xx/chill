@@ -12,7 +12,8 @@ if [ "$usecase" == "linearroad" ]; then
     input_file="/home/vincenzo/woost/data/input/input.txt"
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -22,7 +23,7 @@ fi
 # global settings
 duration=(40000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(1000000 0) # rate=(1000) # t/s
+nanoSleep_list=(0) # rate=(1000) # t/s
 repetition_list=(1)
 
 wa_list=(3000) # ms

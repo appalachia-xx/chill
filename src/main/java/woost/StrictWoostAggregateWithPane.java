@@ -144,7 +144,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     public List<OUT> processTupleIn1(IN t) {
         throughputMetric.record(1);
         
-        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -157,7 +157,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // handle deferred cleanup if needed
         if (pendingCleanupThreshold != null && pendingCleanupThreshold > lastCleanupThreshold) {
-            // logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
+            logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
@@ -165,7 +165,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     iterToRemove.remove();
                 }
             }   
-            // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
@@ -213,9 +213,9 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
             }
             
-            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
             globalPaneResults.putAll(paneResultMap);
-            // logger.debug("globalPaneResults: " + globalPaneResults);
+            logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;
         }
 

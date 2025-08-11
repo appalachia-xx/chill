@@ -15,9 +15,9 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
-enum InjectorType {
-    FIXEDRATE, REALRATE;
-}
+// enum InjectorType {
+//     FIXEDRATE, REALRATE;
+// }
 
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
     public Logger logger = LogManager.getLogger();
@@ -97,7 +97,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                     if (lastSendNano == 0) {
                         lastSendNano = System.nanoTime(); // first tuple
                     } else {
-                        long targetNano = lastSendNano + nanoSleep;
+                        long targetNano = lastSendNano + nanoSleep; // the ideal sending time for the next tuple
                         long sleepTime = targetNano - System.nanoTime();
                         if (sleepTime > 0) {
                             try {

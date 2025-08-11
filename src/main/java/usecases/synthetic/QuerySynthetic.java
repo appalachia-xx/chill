@@ -29,7 +29,7 @@ import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
 
-import util.StrictPanePatternGenerator;
+// import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
 import util.ThreadCPUMonitor;
 
@@ -90,7 +90,18 @@ public class QuerySynthetic {
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
-        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
+        // Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
+        Source<TupleInput> s;
+        boolean useLive = "live".equalsIgnoreCase(inputFile);
+        if (useLive) {
+            // set ts unit --> important!!
+            boolean tsMills = true;
+            s = q.addBaseSource("in", new SourceRandomLive(type, nanoSleep, watermarkInterval, tsMills));
+            logger.debug("using SourceRandomLive as the source (ts in ms)");
+        } else {
+            s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
+            logger.debug("using SourceReadFromFile as the source with the inputFile: " + inputFile);
+        }
 
         AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;
