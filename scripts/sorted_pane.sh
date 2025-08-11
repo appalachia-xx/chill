@@ -20,19 +20,19 @@ else
 fi
 
 # global settings
-duration=(120000) # ms  
+duration=(180000) # ms  
 watermark_interval=(200) # ms
 nanoSleep_list=(0 2500 5000 10000 20000 100000) # rate=(max 400,000 200,000 100,000 50,000 10,000) # t/s
 repetition_list=(1 2 3) 
 
-wa_list=(3000 5000) # mss
-ws_list=(13000 30000) # ms
+wa_list=(1000 4000) # mss
+ws_list=(40000 120000) # ms
 
 waws_list=(
-    "3000,13000"
-    "3000,30000"
-    "5000,13000"
-    "5000,30000"
+    "1000,40000"
+    "1000,120000"
+    "4000,40000"
+    "4000,120000"
 )
 
 was=$(IFS=, ; echo "${wa_list[*]}")

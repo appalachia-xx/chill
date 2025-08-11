@@ -23,24 +23,45 @@ fi
 # global settings
 duration=(40000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(0) # rate=(1000) # t/s
+nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
 
-wa_list=(3000) # ms
-ws_list=(13000 30000) # ms
+# wa_list=(3000) # ms
+# ws_list=(13000 30000) # ms
 
-waws_list=(
-    "3000,13000"
-    "3000,30000"
-)
+# waws_list=(
+#     "3000,13000"
+#     "3000,30000"
+# )
 
-was=$(IFS=, ; echo "${wa_list[*]}")
-wss=$(IFS=, ; echo "${ws_list[*]}")
+# was=$(IFS=, ; echo "${wa_list[*]}")
+# wss=$(IFS=, ; echo "${ws_list[*]}")
 
 run_exp() {
+    local -a waws_list=("$@")
+
     if [ "$mode" == "sw" ]; then
         policy="nopolicy"
     fi
+
+    declare -A wa_set=()
+    declare -A ws_set=()
+    for waws in "${waws_list[@]}"; do
+        IFS=',' read -r wa ws <<<"$waws"
+        wa_set["$wa"]=1
+        ws_set["$ws"]=1
+    done
+    # concat to a string of commas
+    local was=""
+    local wss=""
+    local first=1
+    for wa in "${!wa_set[@]}"; do
+        if [ $first -eq 1 ]; then was="$wa"; first=0; else was="${was},${wa}"; fi
+    done
+    first=1
+    for ws in "${!ws_set[@]}"; do
+        if [ $first -eq 1 ]; then wss="$ws"; first=0; else wss="${wss},${ws}"; fi
+    done
 
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
@@ -61,8 +82,9 @@ run_exp() {
                 # for wa in "${wa_list[@]}"; do
                 #     for ws in "${ws_list[@]}"; do
                 for waws in "${waws_list[@]}"; do
-                    wa=${waws%,*}
-                    ws=${waws#*,}
+                    # wa=${waws%,*}
+                    # ws=${waws#*,}
+                    IFS=',' read -r wa ws <<<"$waws"
                     wa_sec=$((wa/1000))
                     ws_sec=$((ws/1000))
                     
@@ -117,11 +139,17 @@ run_exp() {
     done
 }
 # run first group
-run_exp wa_list[@] ws_list[@]
+# run_exp wa_list[@] ws_list[@]
+run_exp \
+  "3000,13000" \
+  "3000,30000" \
 
 
-# wa_list=(1000 5000) # ms
+# wa_list=(1000) # ms
 # ws_list=(40000 60000) # ms 
+run_exp \
+  "3000,15000" \
+  "7000,15000" \
 
 # #run second group
 # run_exp wa_list[@] ws_list[@]

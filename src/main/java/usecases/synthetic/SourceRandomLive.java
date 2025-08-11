@@ -28,6 +28,8 @@ public class SourceRandomLive implements SourceFunction<TupleInput> {
 
     private final Random random = new Random();
     private long lastSendNano = 0;
+    private long lastEmittedWMWallClockTS = -1; // wall clock ms when last WM was emitted
+    private long maxEventTime = -1; // latest event time the tuple was emitted
 
     // for REALRATE
     private long firstInvocationTSMs = -1;
@@ -84,8 +86,27 @@ public class SourceRandomLive implements SourceFunction<TupleInput> {
                 }
                 break;
         }
+        
+        // build a watermark every 200 ms in wallclock time
+        if (lastEmittedWMWallClockTS == -1) {
+            lastEmittedWMWallClockTS = System.currentTimeMillis();
+        }
 
-        // build a live tuple
+        if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
+            long watermarkTS;
+            if (maxEventTime >= 0) {
+                watermarkTS = maxEventTime;
+            } else {
+                // if no data yet, fall back to "now"
+                watermarkTS = tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L);
+            }
+            TupleInput watermark = TupleInput.newWatermark(watermarkTS);
+            lastEmittedWMWallClockTS = System.currentTimeMillis();
+            // do not count watermark in injection rate
+            return watermark;
+        }
+
+        // build a normal live tuple
         int type = 0;
         long ts = tsMills ? System.currentTimeMillis() : System.currentTimeMillis() / 1000L;
         int key = random.nextInt(1000); // 1000 keys in total

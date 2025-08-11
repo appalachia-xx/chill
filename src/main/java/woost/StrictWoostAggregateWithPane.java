@@ -29,7 +29,7 @@ import org.apache.logging.log4j.Logger;
 import util.ChangeThreadLogger;
 import util.PaneCalculator;
 // import util.StrictPanePatternGenerator;
-import util.PaneSizeGenerator;
+// import util.PaneSizeGenerator;
 import util.WatermarkTuple;
 
 @SuppressWarnings("unchecked")
@@ -40,6 +40,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private final ConcurrentSkipListMap<Long, List<OUT>> globalPaneResults= new ConcurrentSkipListMap<>();
 
     private long earliestWinLeftBoundary = -1;
+    private long watermarkEarliestLeftBoundary = -1;
     private long lastPaneStart = -1;
     private long lastCleanupThreshold = -1;
     private Long pendingCleanupThreshold = null;
@@ -219,33 +220,48 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             lastPaneStart = paneStartTime;
         }
 
-        if (lastPaneStart != -1) {
-            while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart) {
-                List<OUT> panesInWin = new ArrayList<>();
+        if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
+            long watermark = latestTimestamp;
+            logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
-                for (Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
-                    long paneST = entry.getKey();
-                    if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + currentWS)) {
-                        List<OUT> paneResult = entry.getValue();
-                        if (paneResult != null) {
-                            panesInWin.addAll(paneResult);
-                        } 
-                    }
-                }
-                
-                List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
-                result = finalSlidingWinResult;
-                logger.debug("window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + result);
-
-                // only keep the #state of maxWS
-                long cleanupThreshold = lastPaneStart - maxWS;
-                if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
-                    // logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd(" + (earliestWinLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
-                    pendingCleanupThreshold = cleanupThreshold;
-                }
-
-                earliestWinLeftBoundary += currentWA;
+            if (watermarkEarliestLeftBoundary == -1) {
+                watermarkEarliestLeftBoundary = slidingWinStart;
+                logger.debug("initialize the watermarkEarliestBoundary to " + watermarkEarliestLeftBoundary);
             }
+
+            if (lastPaneStart != -1) {
+                while (watermarkEarliestLeftBoundary + currentWS < watermark) {
+                    List<OUT> panesInWin = new ArrayList<>();
+    
+                    for (Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
+                        long paneST = entry.getKey();
+                        if (paneST >= watermarkEarliestLeftBoundary && paneST < (watermarkEarliestLeftBoundary + currentWS)) {
+                            List<OUT> paneResult = entry.getValue();
+                            if (paneResult != null) {
+                                panesInWin.addAll(paneResult);
+                            } 
+                        }
+                    }
+                    
+                    List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
+                    // result = finalSlidingWinResult;
+                    logger.debug("watermark " + watermark + " triggerged finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    if (!finalSlidingWinResult.isEmpty()) {
+                        result.addAll(finalSlidingWinResult);
+                    }
+
+                    // only keep the #state of maxWS
+                    long cleanupThreshold = lastPaneStart - maxWS;
+                    if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
+                        logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd(" + (watermarkEarliestLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                        pendingCleanupThreshold = cleanupThreshold;
+                    }
+    
+                    watermarkEarliestLeftBoundary += currentWA;
+                }
+            }
+            logger.debug("returned result in watermark loop: " + result);
+            return result;
         }
 
         String k = keyExtractor.getKey(t);
@@ -281,7 +297,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric.record(tuplesChange);
         windowsChangeMetric.record(windowsChange);
 
-        // logger.debug("final returned result: " + result);
+        logger.debug("final returned result: " + result);
         return result;
     }
 }
