@@ -38,6 +38,9 @@
         <Logger name="usecases.synthetic.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+        <Logger name="usecases.synthetic.SourceRandomLive" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
         <Logger name="usecases.synthetic.WindowSynthetic" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>

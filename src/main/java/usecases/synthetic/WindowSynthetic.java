@@ -18,9 +18,9 @@ import woost.WoostTimeWindow;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStops>, Serializable {
+public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, SyntheticOutput>, Serializable {
 
-    Queue<TupleInput> tuples;
+    Queue<SyntheticInput> tuples;
     long currentWinLeftBoundary;
     long key;
     transient int instanceNumber;
@@ -38,7 +38,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
     }
 
     @Override
-    public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
+    public TimeWindowAddSlide<SyntheticInput, SyntheticOutput> factory() {
         return new WindowSynthetic();
     }
 
@@ -55,7 +55,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
     @Override
     public void slideTo(long ts) {
         while (!tuples.isEmpty() && tuples.peek().getTimestamp() < ts) {
-            TupleInput t = tuples.poll();
+            SyntheticInput t = tuples.poll();
             // 20 has been estimated using LinedListOverheadTest
             tuplesSize -= t.getSize();
         }
@@ -63,7 +63,7 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
     }
 
     @Override
-    public void add(TupleInput t) {
+    public void add(SyntheticInput t) {
         tuples.add(t);
         // 20 has been estimated using LinedListOverheadTest
         tuplesSize += t.getSize();
@@ -85,13 +85,13 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
     //     return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
     // }
 
-    public TupleCarStops getAggregatedResult() {
+    public SyntheticOutput getAggregatedResult() {
         int tupleCount = tuples.size();
         // logger.debug("tuples for aggregation: " + tuples);
-        return new TupleCarStops(currentWinLeftBoundary, Long.valueOf(key), tupleCount, latestStimulus);
+        return new SyntheticOutput(currentWinLeftBoundary, Long.valueOf(key), tupleCount, latestStimulus);
     }
 
-    public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+    public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
         return null;
     }
 
@@ -138,17 +138,17 @@ public class WindowSynthetic implements WoostTimeWindow<TupleInput, TupleCarStop
                 + ", latestStimulus=" + latestStimulus + "]";
     }
 
-    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
+    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
         Map<String, Integer> keyToCount = new HashMap<>();
-        for (TupleCarStops pane: panes) {
+        for (SyntheticOutput pane: panes) {
             String key = pane.getKey();
             int count = pane.getStops();
             keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
         }
 
-        List<TupleCarStops> merged = new ArrayList<>();
+        List<SyntheticOutput> merged = new ArrayList<>();
         for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-            merged.add(new TupleCarStops(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
         }
         return merged;
     }

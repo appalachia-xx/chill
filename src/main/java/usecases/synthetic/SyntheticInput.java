@@ -8,7 +8,7 @@ import common.tuple.RichTuple;
 
 import util.WatermarkTuple;
 
-public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
+public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
 
   private int type;
   private long timestamp;
@@ -21,31 +21,31 @@ public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
     return 80;
   }
 
-  public TupleInput() {
+  public SyntheticInput() {
   }
 
-  public static TupleInput fromReading(String reading) {
+  public static SyntheticInput fromReading(String reading) {
     if (reading == null || reading.trim().isEmpty()) {
       throw new IllegalArgumentException("Input data cannot be null or empty.");
     }
     try {
       String[] tokens = DELIMITER_PATTERN.split(reading.trim());
-      return new TupleInput(tokens);
+      return new SyntheticInput(tokens);
     } catch (Exception exception) {
       throw new IllegalArgumentException(String.format(
           "Failed to parse reading: %s", reading), exception);
     }
   }
 
-  public static TupleInput newWatermark(long eventtime) {
-    TupleInput wm = new TupleInput();
+  public static SyntheticInput newWatermark(long eventtime) {
+    SyntheticInput wm = new SyntheticInput();
     wm.setType(-1);
     wm.setTimestamp(eventtime);
     wm.stimulus = System.currentTimeMillis();
     return wm;
   }
 
-  protected TupleInput(String[] readings) {
+  protected SyntheticInput(String[] readings) {
     this(
       Integer
         .valueOf(readings[0]),
@@ -58,7 +58,7 @@ public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
       System.currentTimeMillis());
   }
 
-  protected TupleInput(int type, long time, long key, long value, long stimulus) {
+  protected SyntheticInput(int type, long time, long key, long value, long stimulus) {
     this.stimulus = stimulus;
     this.type = type;
     this.timestamp = time;
@@ -97,7 +97,7 @@ public class TupleInput implements RichTuple, Serializable, WatermarkTuple {
     if (getClass() != obj.getClass()) {
       return false;
     }
-    TupleInput other = (TupleInput) obj;
+    SyntheticInput other = (SyntheticInput) obj;
     if (type != other.type) {
       return false;
     }

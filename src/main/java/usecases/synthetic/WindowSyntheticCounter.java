@@ -19,7 +19,7 @@ import woost.WoostTimeWindow;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, TupleCarStops>, Serializable {
+public class WindowSyntheticCounter implements WoostTimeWindow<SyntheticInput, SyntheticOutput>, Serializable {
     public Logger logger = LogManager.getLogger();
 
     // Map<String, Integer> keyCounts = new HashMap<>();
@@ -32,7 +32,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
 
     long tupleSize = 0;
 
-    public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
+    public TimeWindowAddSlide<SyntheticInput, SyntheticOutput> factory() {
         return new WindowSyntheticCounter();
     }
     
@@ -46,7 +46,6 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     public void slideTo (long ts) {
-        // keyCounts.clear(); // remove old keys
         currentWinLeftBoundary = ts;
         // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
         for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
@@ -66,7 +65,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
-    public void add (TupleInput t) {
+    public void add (SyntheticInput t) {
         String k = t.getKey();
         // keyCounts.put(k, keyCounts.getOrDefault(k, 0) + 1);
         List<Long> list = keyCounts.get(k);
@@ -80,7 +79,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
     }
 
     // only for nopane
-    public TupleCarStops getAggregatedResult() {
+    public SyntheticOutput getAggregatedResult() {
         long count = 0;
         for (List<Long> timestamps: keyCounts.values()) {
             count += timestamps.size();
@@ -88,26 +87,26 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
         if (count == 0) {
             return null;
         }
-        return new TupleCarStops(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
+        return new SyntheticOutput(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
     }
 
-    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
+    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
         Map<String, Integer> keyToCount = new HashMap<>();
-        for (TupleCarStops pane: panes) {
+        for (SyntheticOutput pane: panes) {
             String key = pane.getKey();
             int count = pane.getStops();
             keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
         }
 
-        List<TupleCarStops> merged = new ArrayList<>();
+        List<SyntheticOutput> merged = new ArrayList<>();
         for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-            merged.add(new TupleCarStops(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
         }
         return merged;
     }
 
-    public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
-        List<TupleCarStops> result = new ArrayList<>();
+    public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        List<SyntheticOutput> result = new ArrayList<>();
         // for (Map.Entry<String, Integer> entry: keyCounts.entrySet()) {
         //     result.add(new TupleCarStops(
         //         paneStartTime,
@@ -123,7 +122,7 @@ public class WindowSyntheticCounter implements WoostTimeWindow<TupleInput, Tuple
             // count how many timestamps fall into [paneStartTime, paneStartTime + WS)
             long count = timestamps.stream().filter(ts -> ts >= paneStartTime).count();
             if (count > 0) {
-                result.add(new TupleCarStops(
+                result.add(new SyntheticOutput(
                     paneStartTime,
                     Long.parseLong(key),
                     (int) count,

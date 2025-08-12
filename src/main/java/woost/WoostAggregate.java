@@ -26,6 +26,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private HashMap<String, WoostTimeWindow<IN, OUT>> windows;
 
     private long earliestWinLeftBoundary = -1;
+    private long watermarkEarliestLeftBoundary = -1;
 
     private long totalMemory = 0;
     private long totalWindows = 0;
@@ -38,17 +39,21 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
 
+    private final boolean outOfOrder;
+
     public WoostAggregate(
             String id,
             int instance,
             int parallelismDegree,
             long windowSize,
             long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow) 
+            WoostTimeWindow<IN, OUT> aggregateWindow,
+            boolean outOfOrder) 
             {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
+        this.outOfOrder = outOfOrder;
 
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
         windowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsChange", "count");
@@ -100,46 +105,59 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         windowsChange = 0;
 
         List<OUT> result = new LinkedList<OUT>();
-
-        checkIncreasingTimestamps(t);
-
+        
+        if (!outOfOrder) {
+            // check timestamps are not decreasing
+            // logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
+            checkIncreasingTimestamps(t);
+        } else if (outOfOrder) {
+            // logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
+        }
         latestTimestamp = t.getTimestamp();
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp + ", slidingWinStart: " + slidingWinStart);
 
+        if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
+            long watermark = latestTimestamp;
 
-        while ((earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart) && !windows.isEmpty()) {
-            i1 = windows.entrySet().iterator();
-            while (i1.hasNext()) {
-                e1 = i1.next();
-                String key = e1.getKey();
-                WoostTimeWindow<IN, OUT> window = e1.getValue();
-                // logger.debug("processing key: " + key + ", windows: " + windows);
-                window.setLatestStimulus(t.getStimulus());
-
-                OUT outT = window.getAggregatedResult();
-                if (outT != null) {
-                    result.add(outT);
-                }
-                
-                tuplesChange -= window.getNumberOfTuples();
-                memoryChange -= window.getSizeInBytes();
-                // logger.debug("(before slideTo) tupleChanges = " + tuplesChange + ", memoryChange = " + memoryChange);
-                window.slideTo(earliestWinLeftBoundary + WA);
-                tuplesChange += window.getNumberOfTuples();
-                memoryChange += window.getSizeInBytes();
-                // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
-
-                if (window.isEmpty()) {
-                    i1.remove();
-                    // logger.debug("remove keys: " + e1.getKey());
-                    windowsChange--;
-                }
-                // logger.debug("windowsChange = " + windowsChange);
+            if (watermarkEarliestLeftBoundary == -1) {
+                watermarkEarliestLeftBoundary = slidingWinStart;
             }
-            
-            logger.debug("window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + WS) + "): " + result);
-            earliestWinLeftBoundary += WA;
+
+            while (watermarkEarliestLeftBoundary + WS < watermark) {
+                i1 = windows.entrySet().iterator();
+                while (i1.hasNext()) {
+                    e1 = i1.next();
+                    String key = e1.getKey();
+                    WoostTimeWindow<IN, OUT> window = e1.getValue();
+                    // logger.debug("processing key: " + key + ", windows: " + windows);
+                    window.setLatestStimulus(t.getStimulus());
+    
+                    OUT outT = window.getAggregatedResult();
+                    if (outT != null) {
+                        result.add(outT);
+                    }
+                    
+                    tuplesChange -= window.getNumberOfTuples();
+                    memoryChange -= window.getSizeInBytes();
+                    // logger.debug("(before slideTo) tupleChanges = " + tuplesChange + ", memoryChange = " + memoryChange);
+                    window.slideTo(earliestWinLeftBoundary + WA);
+                    tuplesChange += window.getNumberOfTuples();
+                    memoryChange += window.getSizeInBytes();
+                    // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
+                    
+                    if (window.isEmpty()) {
+                        i1.remove();
+                        // logger.debug("remove keys: " + e1.getKey());
+                        windowsChange--;
+                    }
+                    // logger.debug("windowsChange = " + windowsChange);
+                }
+                logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + WS) + "): " + result);
+                watermarkEarliestLeftBoundary += WA;
+            }
+            // logger.debug("returned result in watermark loop: " + result);
+            return result;
         }
 
         String k = keyExtractor.getKey(t);

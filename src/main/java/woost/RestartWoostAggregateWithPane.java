@@ -57,6 +57,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     private volatile long currentWA;
     // private final PaneSizeGenerator paneSizeGenerator;
     private final PaneCalculator paneCalculator;
+    private final boolean outOfOrder;
 
     public Logger logger = LogManager.getLogger();
     
@@ -66,7 +67,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             int parallelismDegree,
             long windowSize,
             long windowSlide,
-            WoostTimeWindow<IN, OUT> aggregateWindow
+            WoostTimeWindow<IN, OUT> aggregateWindow,
+            boolean outOfOrder
             ) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
         this.aggregateWindow = aggregateWindow;
@@ -74,6 +76,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         this.currentWA = super.WA;
         // this.paneSizeGenerator = new PaneSizeGenerator(Collections.singletonList(currentWA), Collections.singletonList(currentWS));
         this.paneCalculator = new PaneCalculator(new long[]{currentWA}, new long[]{currentWS});
+        this.outOfOrder = outOfOrder;
         
         // Metrics
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
@@ -129,7 +132,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     public List<OUT> processTupleIn1(IN t) {
         throughputMetric.record(1);
         
-        logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -150,13 +153,18 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     iterToRemove.remove();
                 }
             }   
-            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
 
-        // check timestamps are not decreasing
-        checkIncreasingTimestamps(t);
+        if (!outOfOrder) {
+            // check timestamps are not decreasing
+            // logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
+            checkIncreasingTimestamps(t);
+        } else if (outOfOrder) {
+            // logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
+        }
         latestTimestamp = t.getTimestamp();
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + currentWS));
@@ -199,7 +207,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
             }
             
-            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
             globalPaneResults.putAll(paneResultMap);
             // logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;
@@ -208,11 +216,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // watermark triggeres the sliding window to (merge the panes + return the results)
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
             long watermark = latestTimestamp;
-            logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
+            // logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
             if (watermarkEarliestLeftBoundary == -1) {
                 watermarkEarliestLeftBoundary = slidingWinStart;
-                logger.debug("initialize the watermarkEaliestBoundary to " + watermarkEarliestLeftBoundary);
+                // logger.debug("initialize the watermarkEaliestBoundary to " + watermarkEarliestLeftBoundary);
             }
 
             if (lastPaneStart != -1) {
@@ -231,7 +239,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
                     // result = finalSlidingWinResult;
-                    logger.debug("watermark " + watermark + " triggerged finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                     if (!finalSlidingWinResult.isEmpty()) {
                         result.addAll(finalSlidingWinResult);
                     } 
@@ -246,7 +254,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     watermarkEarliestLeftBoundary += currentWA;
                 }
             }
-            logger.debug("returned result in watermark loop: " + result);
+            // logger.debug("returned result in watermark loop: " + result);
             return result;
         }
 
@@ -282,7 +290,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.record(tuplesChange);
         windowsChangeMetric.record(windowsChange);
 
-        logger.debug("final returned result: " + result);
+        // logger.debug("final returned result: " + result);
         return result;
     }
 }

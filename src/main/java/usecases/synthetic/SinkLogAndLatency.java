@@ -13,7 +13,7 @@ import query.LiebreContext;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
+public class SinkLogAndLatency extends BaseSink<SyntheticOutput> {
 
     private Metric outrateMetric;
     private TimeMetric latencyMetric;
@@ -23,7 +23,7 @@ public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
 
     public Logger logger = LogManager.getLogger();
 
-    public SinkLogAndLatency(String id, SinkFunction<TupleCarStops> function, boolean writeOut, String outPath) {
+    public SinkLogAndLatency(String id, SinkFunction<SyntheticOutput> function, boolean writeOut, String outPath) {
         super(id, function);
         outrateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("outrate", "rate");
         latencyMetric = LiebreContext.userMetrics().newAverageTimeMetric("latency", "average");
@@ -57,7 +57,7 @@ public class SinkLogAndLatency extends BaseSink<TupleCarStops> {
     }
 
     @Override
-    public void processTuple(TupleCarStops t) {
+    public void processTuple(SyntheticOutput t) {
         // logger.debug("Sink received tuple: " + t);
         super.processTuple(t);
         outrateMetric.record(1);

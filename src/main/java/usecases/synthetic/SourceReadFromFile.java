@@ -19,7 +19,7 @@ import query.LiebreContext;
 //     FIXEDRATE, REALRATE;
 // }
 
-public class SourceReadFromFile implements SourceFunction<TupleInput> {
+public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     public Logger logger = LogManager.getLogger();
 
     private static final long IDLE_SLEEP = 1000;
@@ -40,7 +40,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long watermarkInterval;
     private long lastEmittedWMTS = -1;
     private long maxEventTime = -1;
-    private long tsOffsset = 0;
+    private long tsOffset = 0;
     private long rewindCount = 0;
     // private long lastRoundMaxEventTime = -1;
 
@@ -57,7 +57,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     }
 
     @Override
-    public TupleInput get() {
+    public SyntheticInput get() {
         if (done) {
             logger.debug("finished processing input, sleeping...");
             Util.sleep(IDLE_SLEEP);
@@ -71,12 +71,12 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             return null;
         }
 
-        TupleInput result = TupleInput.fromReading(t);
+        SyntheticInput result = SyntheticInput.fromReading(t);
         if (result == null) {
             return null;
         }
         // apply tsOffset
-        result.setTimestamp(result.getTimestamp() + tsOffsset);
+        result.setTimestamp(result.getTimestamp() + tsOffset);
 
         // update maxEventTime
         if (result.getTimestamp() > maxEventTime) {
@@ -152,9 +152,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 rewindCount++;
                 logger.warn("end of the file reached, rewinding to the beginning, rewindCount = " + rewindCount);
                 
-                long offsetToAdd = maxEventTime - tsOffsset + 1;
-                tsOffsset += offsetToAdd;
-                logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffsset);
+                long offsetToAdd = maxEventTime - tsOffset + 1;
+                tsOffset += offsetToAdd;
+                logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffset);
 
                 reader.close(); // close old BufferdReader
 
@@ -179,7 +179,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         try {
             this.reader = new BufferedReader(new FileReader(path));
         } catch (FileNotFoundException e) {
-            throw new IllegalArgumentException(String.format("File not found: %s", path));
+            throw new IllegalArgumentException(String.format("file not found: %s", path));
         }
         this.enabled = true;
         // throughputMetric.enable();
@@ -197,7 +197,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         try {
             this.reader.close();
         } catch (IOException e) {
-            logger.warn("Problem closing file {}: {}", path, e);
+            logger.warn("problem closing file {}: {}", path, e);
         }
         // throughputMetric.disable();
         injectionRateMetric.disable();

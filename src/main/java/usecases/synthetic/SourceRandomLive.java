@@ -9,11 +9,8 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
-// enum InjectorType {
-//     FIXEDRATE, REALRATE;
-// }
 
-public class SourceRandomLive implements SourceFunction<TupleInput> {
+public class SourceRandomLive implements SourceFunction<SyntheticInput> {
     public Logger logger = LogManager.getLogger();
 
     private static final long IDLE_SLEEP = 1000;
@@ -30,22 +27,53 @@ public class SourceRandomLive implements SourceFunction<TupleInput> {
     private long lastSendNano = 0;
     private long lastEmittedWMWallClockTS = -1; // wall clock ms when last WM was emitted
     private long maxEventTime = -1; // latest event time the tuple was emitted
+    private long lastWMTS = Long.MIN_VALUE; // last emitted WM'ts in event  time
 
     // for REALRATE
     private long firstInvocationTSMs = -1;
     private long firstEventTS = -1;
 
+    // unsorted control
+    private final boolean outOfOrder; // enable out of order event time ts
+    private final long maxSkewMs; // max back in ms
+    private final long allowedLatenessMs; // lateness allowness in ms
+
+    // sorted constructor
     public SourceRandomLive(InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
+        this (type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L);
+
+        injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
+        logger.debug("SourceRandomLive init -> injector: " + type +
+        ", watermarkInterval: " + watermarkInterval + 
+        ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
+        ", tsUnit: " + (tsMills ? "ms" : "sec") + 
+        ", outOfOrder: " + outOfOrder +
+        ", maxSkewMs: " + maxSkewMs + 
+        ", allowedLatenessMs: " + allowedLatenessMs);
+    }
+
+    // unsorted constrcutor
+    public SourceRandomLive(InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills,
+                                boolean outOfOrder, long maxSkewMs, long allowedLatenessMs) {
         this.type = type;
         this.nanoSleep = nanoSleep;
         this.watermarkInterval = watermarkInterval;
         this.tsMills = tsMills;
+        this.outOfOrder = outOfOrder;
+        this.maxSkewMs = maxSkewMs;
+        this.allowedLatenessMs = Math.max(0L, allowedLatenessMs);
         
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
-        logger.debug("watermarkInterval = " + watermarkInterval + ", injection rate = " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + "t/s": "MAX SPEED") + ", tsUnit = " + (tsMills ? "ms" : "sec"));
+        logger.debug("SourceRandomLive init -> injector: " + type +
+                    " watermarkInterval: " + watermarkInterval + 
+                    ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + "t/s": "MAX SPEED") + 
+                    ", tsUnit: " + (tsMills ? "ms" : "sec") + 
+                    ", outOfOrder: " + outOfOrder +
+                    ", maxSkewMs: " + maxSkewMs + 
+                    ", allowedLatenessMs: " + allowedLatenessMs);
     }
     
-    public TupleInput get() {
+    public SyntheticInput get() {
         if (done) {
             logger.debug("finished processing input, sleeping...");
             Util.sleep(IDLE_SLEEP);
@@ -87,35 +115,63 @@ public class SourceRandomLive implements SourceFunction<TupleInput> {
                 break;
         }
         
-        // build a watermark every 200 ms in wallclock time
+        // generate a watermark every 200 ms in wallclock time
         if (lastEmittedWMWallClockTS == -1) {
             lastEmittedWMWallClockTS = System.currentTimeMillis();
         }
 
         if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
-            long watermarkTS;
-            if (maxEventTime >= 0) {
-                watermarkTS = maxEventTime;
-            } else {
-                // if no data yet, fall back to "now"
-                watermarkTS = tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L);
-            }
-            TupleInput watermark = TupleInput.newWatermark(watermarkTS);
+            long allowedLatenessUnits = tsMills ? allowedLatenessMs : (allowedLatenessMs / 1000L);
+            long watermarkTSCandidate = (maxEventTime >= 0) ? (maxEventTime - allowedLatenessUnits) : (tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L));
+            long watermarkTS = Math.max(lastWMTS, watermarkTSCandidate);
+            // if (maxEventTime >= 0) {
+            //     watermarkTS = maxEventTime;
+            // } else {
+            //     // if no data yet, fall back to "now"
+            //     watermarkTS = tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L);
+            // }
+            SyntheticInput watermark = SyntheticInput.newWatermark(watermarkTS);
+            lastWMTS = watermarkTS;
             lastEmittedWMWallClockTS = System.currentTimeMillis();
             // do not count watermark in injection rate
             return watermark;
         }
 
         // build a normal live tuple
+        long baseTS = tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L);
+        long ts;
+        if (outOfOrder && maxSkewMs > 0) {
+            // unsorted ts
+            long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
+            if (maxSkewUnits <= 0) {
+                ts = baseTS;
+            } else {
+                long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
+                // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
+                ts = baseTS - disorderTS; // ts within [baseT - maxSkewUnits, baseTS]
+                // logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") - disorderTS (" + disorderTS + ")");
+                // ts = baseTS - maxSkewUnits;
+                if (ts < 0) {
+                    ts = 0; // avoid negative ts
+                }
+            }
+        } else {
+            // sorted ts
+            ts = baseTS;
+        }
+
         int type = 0;
-        long ts = tsMills ? System.currentTimeMillis() : System.currentTimeMillis() / 1000L;
+        // long ts = tsMills ? System.currentTimeMillis() : System.currentTimeMillis() / 1000L;
         int key = random.nextInt(1000); // 1000 keys in total
         int value = random.nextInt();
 
-        TupleInput result = new TupleInput(type, ts, key, value, System.currentTimeMillis());
+        SyntheticInput result = new SyntheticInput(type, ts, key, value, System.currentTimeMillis());
+        
+        if (ts > maxEventTime) {
+            maxEventTime = ts; // track observed max event time (for WM computation)
+        }
 
         injectionRateMetric.record(1);
-
         return result;
     }
 
@@ -141,4 +197,16 @@ public class SourceRandomLive implements SourceFunction<TupleInput> {
         return !done;
     }
 
+    public static long nextLongBound(Random r, long boundExclusive) {
+        if (boundExclusive <= 0) {
+            return 0L;
+        }
+        long bits, value;
+        do {
+            bits = r.nextLong() & Long.MAX_VALUE; // convert to non-negative integers
+            value = bits % boundExclusive;
+        } while (bits - value + (boundExclusive - 1) < 0L);
+        
+        return value;
+    }
 }

@@ -5,22 +5,22 @@ import java.util.Objects;
 
 import common.tuple.BaseRichTuple;
 
-public class TupleCarStops extends BaseRichTuple {
+public class SyntheticOutput extends BaseRichTuple {
 
-  private int stops;
+  private int value;
   // private long latestStimulus;
 
-  public TupleCarStops(long time, long key, int stops, long stimulus) {
+  public SyntheticOutput(long time, long key, int value, long stimulus) {
     super(stimulus,time,String.valueOf(key));
-    this.stops = stops;
+    this.value = value;
   }
 
   public int getStops() {
-    return stops;
+    return value;
   }
 
-  public void setStops(int stops) {
-    this.stops = stops;
+  public void setStops(int value) {
+    this.value = value;
   }
 
   @Override
@@ -34,17 +34,17 @@ public class TupleCarStops extends BaseRichTuple {
     if (!super.equals(o)) {
       return false;
     }
-    TupleCarStops that = (TupleCarStops) o;
-    return stops == that.stops;
+    SyntheticOutput that = (SyntheticOutput) o;
+    return value == that.value;
   }
 
   @Override
   public int hashCode() {
-    return Objects.hash(super.hashCode(), stops);
+    return Objects.hash(super.hashCode(), value);
   }
 
   @Override
   public String toString() {
-    return getTimestamp() + "," + key + "," + stops;
+    return getTimestamp() + "," + key + "," + value;
   }
 }

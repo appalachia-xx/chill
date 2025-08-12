@@ -12,7 +12,8 @@ if [ "$usecase" == "linearroad" ]; then
     input_file="/home/vincenzo/woost/data/input/input.txt"
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -22,26 +23,34 @@ fi
 # global settings
 duration=(180000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(0 2500 5000 10000 20000 100000) # rate=(max 400,000 200,000 100,000 50,000 10,000) # t/s
+nanoSleep_list=(0 2500 5000 6250 100000) # rate=(max 400,000 160,000 50,000 10,000) # t/s
 repetition_list=(1 2 3) 
 
-wa_list=(1000 4000) # mss
-ws_list=(40000 120000) # ms
-
-waws_list=(
-    "1000,40000"
-    "1000,120000"
-    "4000,40000"
-    "4000,120000"
-)
-
-was=$(IFS=, ; echo "${wa_list[*]}")
-wss=$(IFS=, ; echo "${ws_list[*]}")
-
 run_exp() {
+    local -a waws_list=("$@")
+
     if [ "$mode" == "sw" ]; then
         policy="nopolicy"
     fi
+
+    declare -A wa_set=()
+    declare -A ws_set=()
+    for waws in "${waws_list[@]}"; do
+        IFS=',' read -r wa ws <<<"$waws"
+        wa_set["$wa"]=1
+        ws_set["$ws"]=1
+    done
+    # concat to a string of commas
+    local was=""
+    local wss=""
+    local first=1
+    for wa in "${!wa_set[@]}"; do
+        if [ $first -eq 1 ]; then was="$wa"; first=0; else was="${was},${wa}"; fi
+    done
+    first=1
+    for ws in "${!ws_set[@]}"; do
+        if [ $first -eq 1 ]; then wss="$ws"; first=0; else wss="${wss},${ws}"; fi
+    done
 
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
@@ -59,11 +68,27 @@ run_exp() {
                 -n ${nanoSleep} \
                 -watermark ${watermark_interval}"
 
-                # for wa in "${wa_list[@]}"; do
-                #     for ws in "${ws_list[@]}"; do
+                if [ "$sort" == "unsorted" ]; then
+                    maxSkewMs=1000
+                    latenessMs=0
+                    if [ "$usecase" == "linearroad" ]; then
+                        tsMillis=false
+                    else
+                        tsMillis=true
+                    fi
+                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -tsMillis ${tsMills}"
+                else 
+                    # sorted
+                    if [ "$usecase" == "linearroad" ]; then
+                        tsMillis=false
+                    else
+                        tsMillis=true
+                    fi
+                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -tsMillis {tsMills}"
+                fi
+
                 for waws in "${waws_list[@]}"; do
-                    wa=${waws%,*}
-                    ws=${waws#*,}
+                    IFS=',' read -r wa ws <<<"$waws"
                     wa_sec=$((wa/1000))
                     ws_sec=$((ws/1000))
                     
@@ -103,7 +128,7 @@ run_exp() {
                     fi
                     
                     log_file="${target_folder}/output.log"                
-                    echo "starting experiment for ${policy}/${mode}/${id1}"
+                    echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
                     mvn exec:java -Dexec.mainClass="${main_class}" \
                                 -Dexec.args="${args}" \
@@ -112,30 +137,21 @@ run_exp() {
                     #                 -Dexec.args="${args}" \
                     #                 -Dexec.redirectOutput=true >> "$log_file" 2>&1
                     # done
-
-                    exit_code=$?
-                    if [ $exit_code -ne 0 ]; then
-                        echo "experiment failed for ${policy}/${mode}/${id1} with exit code $exit_code"
-                        continue
-                    fi
                 done
             done
         done
     done
 }
 # run first group
-run_exp wa_list[@] ws_list[@]
+run_exp \
+  "1000,120000" \
+  "4000,120000" \
 
+# run second group
+run_exp \
+  "7000,50000" \
+  "7000,130000" \
 
-# wa_list=(4000 6000) # ms
-# ws_list=(40000 60000) # ms 
-# #run second group
-# run_exp wa_list[@] ws_list[@]
-
-# wa_list=(7000 10000) # ms
-# ws_list=(60000 90000) # ms 
-# #run third group
-# run_exp wa_list[@] ws_list[@]
-
+# run third group
 
 echo "all experiments are done"

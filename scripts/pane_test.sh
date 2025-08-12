@@ -26,16 +26,6 @@ watermark_interval=(200) # ms
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
 
-# wa_list=(3000) # ms
-# ws_list=(13000 30000) # ms
-
-# waws_list=(
-#     "3000,13000"
-#     "3000,30000"
-# )
-
-# was=$(IFS=, ; echo "${wa_list[*]}")
-# wss=$(IFS=, ; echo "${ws_list[*]}")
 
 run_exp() {
     local -a waws_list=("$@")
@@ -79,11 +69,26 @@ run_exp() {
                 -n ${nanoSleep} \
                 -watermark ${watermark_interval}"
 
-                # for wa in "${wa_list[@]}"; do
-                #     for ws in "${ws_list[@]}"; do
+                if [ "$sort" == "unsorted" ]; then
+                    maxSkewMs=1000
+                    latenessMs=0
+                    if [ "$usecase" == "linearroad" ]; then
+                        tsMillis=false
+                    else
+                        tsMillis=true
+                    fi
+                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -tsMillis ${tsMills}"
+                else 
+                    # sorted
+                    if [ "$usecase" == "linearroad" ]; then
+                        tsMillis=false
+                    else
+                        tsMillis=true
+                    fi
+                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -tsMillis {tsMills}"
+                fi
+
                 for waws in "${waws_list[@]}"; do
-                    # wa=${waws%,*}
-                    # ws=${waws#*,}
                     IFS=',' read -r wa ws <<<"$waws"
                     wa_sec=$((wa/1000))
                     ws_sec=$((ws/1000))
@@ -124,7 +129,7 @@ run_exp() {
                     fi
                     
                     log_file="${target_folder}/output.log"                
-                    echo "starting experiment for ${policy}/${mode}/${id1}"
+                    echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
                     # mvn exec:java -Dexec.mainClass="${main_class}" \
                     #             -Dexec.args="${args}" \
@@ -139,26 +144,15 @@ run_exp() {
     done
 }
 # run first group
-# run_exp wa_list[@] ws_list[@]
 run_exp \
   "3000,13000" \
   "3000,30000" \
 
+# run second group
+# run_exp \
+#   "3000,15000" \
+#   "7000,15000" \
 
-# wa_list=(1000) # ms
-# ws_list=(40000 60000) # ms 
-run_exp \
-  "3000,15000" \
-  "7000,15000" \
-
-# #run second group
-# run_exp wa_list[@] ws_list[@]
-
-# wa_list=(5000 10000) # ms
-# ws_list=(60000 90000) # ms 
-
-# #run third group
-# run_exp wa_list[@] ws_list[@]
-
+# run third group
 
 echo "all experiments are done"

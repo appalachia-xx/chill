@@ -71,6 +71,11 @@ public class QuerySynthetic {
         options.addOption("initialwa", "initialwa", true, "Initial window size for the experiment");
         options.addOption("initialws", "initialws", true, "initial window size for the experiment");
 
+        options.addOption("outOforder", "outOfOrder", true, "Generate out-of-order ts");
+        options.addOption("maxSkewMs", "maxSkewMs", true, "Max back of out-of-order in ms");
+        options.addOption("latenessMs", "allowedLatenessMs", true, "Allowed lateness (for watermark) in ms");
+        options.addOption("tsMills", "tsMills", true, "Event time units");
+
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
 
@@ -86,25 +91,29 @@ public class QuerySynthetic {
         String policy = cmd.getOptionValue("policy", "restart").toLowerCase();
         long watermarkInterval = Long.parseLong(cmd.getOptionValue("watermark"));
 
+        boolean tsMills = Boolean.parseBoolean(cmd.getOptionValue("tsMills", "true"));
+        boolean outOfOrder = Boolean.parseBoolean(cmd.getOptionValue("outOfOrder", "false"));
+        long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
+        long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("lateness", "0"));
+
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
         // Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
-        Source<TupleInput> s;
+        Source<SyntheticInput> s;
         boolean useLive = "live".equalsIgnoreCase(inputFile);
         if (useLive) {
             // set ts unit --> important!!
-            boolean tsMills = true;
-            s = q.addBaseSource("in", new SourceRandomLive(type, nanoSleep, watermarkInterval, tsMills));
-            logger.debug("using SourceRandomLive as the source (ts in ms)");
+            s = q.addBaseSource("in", new SourceRandomLive(type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs));
+            logger.debug("using SourceRandomLive -> watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
         } else {
             s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
-            logger.debug("using SourceReadFromFile as the source with the inputFile: " + inputFile);
+            logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
         }
 
-        AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
-        Operator<TupleInput, TupleCarStops> agg = null;
+        // AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
+        Operator<SyntheticInput, SyntheticOutput> agg = null;
         // Thread reconfigThread = null;
 
         ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
@@ -138,7 +147,7 @@ public class QuerySynthetic {
 
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS, waList, wsList));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS, waList, wsList, outOfOrder));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
 
                 // reconfig thread
@@ -150,7 +159,7 @@ public class QuerySynthetic {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter()));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), outOfOrder));
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
 
                 // reconfig thread
@@ -175,13 +184,13 @@ public class QuerySynthetic {
             long ws = Long.parseLong(cmd.getOptionValue("ws"));
             ChangeThreadLogger.log("QuerySynthetic-init", wa, ws);
             
-            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter()));
+            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter(), outOfOrder));
             logger.debug("using WoostAggregate with fixed wa/ws: " + wa + "/" + ws);
         }
 
-        Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
+        Sink<SyntheticOutput> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<SyntheticOutput>() {
             @Override
-            public void accept(TupleCarStops arg0) {
+            public void accept(SyntheticOutput arg0) {
             }
 
         }, writeOut, outPath));
