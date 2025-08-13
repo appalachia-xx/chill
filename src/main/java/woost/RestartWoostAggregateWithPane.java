@@ -132,7 +132,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     public List<OUT> processTupleIn1(IN t) {
         throughputMetric.record(1);
         
-        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -145,7 +145,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // handle deferred cleanup if needed
         if (pendingCleanupThreshold != null && pendingCleanupThreshold > lastCleanupThreshold) {
-            // logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
+            logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
@@ -153,17 +153,17 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     iterToRemove.remove();
                 }
             }   
-            // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
 
         if (!outOfOrder) {
             // check timestamps are not decreasing
-            // logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
+            logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
             checkIncreasingTimestamps(t);
         } else if (outOfOrder) {
-            // logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
+            logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
         }
         latestTimestamp = t.getTimestamp();
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
@@ -290,7 +290,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.record(tuplesChange);
         windowsChangeMetric.record(windowsChange);
 
-        // logger.debug("final returned result: " + result);
+        logger.debug("final returned result: " + result);
         return result;
     }
 }

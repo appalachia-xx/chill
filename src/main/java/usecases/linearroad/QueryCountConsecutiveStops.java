@@ -29,7 +29,6 @@ import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
 
-// import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
 import util.ThreadCPUMonitor;
 
@@ -58,7 +57,6 @@ public class QueryCountConsecutiveStops {
         options.addOption("s", "statsFolder", true, "Output folder for stats");
         options.addOption("h", "help", false, "Print usage");
         options.addOption("e", "paneEnabled", true, "Defines whether pane should be enabled or not");
-        // options.addOption("pa", "paneBased", true, "Defines the pane-based window");
         options.addOption("l", "experimentLength", true, "Length of the experiment in milliseconds");
         options.addOption("wa", "windowAdvance", true, "Aggregate's window advance");
         options.addOption("ws", "windowSize", true, "Aggregate's window size");
@@ -82,7 +80,6 @@ public class QueryCountConsecutiveStops {
         String reportFolder = cmd.getOptionValue("s");
         String inputFile = cmd.getOptionValue("i");
         boolean paneEnabled = Boolean.parseBoolean(cmd.getOptionValue("e", "false"));
-        // long paneBased = Long.parseLong(cmd.getOptionValue("d", String.valueOf(Long.MAX_VALUE)));
         long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
         String outPath = cmd.getOptionValue("o", "");
         boolean writeOut = outPath.equals("") ? false : true;
@@ -113,9 +110,7 @@ public class QueryCountConsecutiveStops {
         //     logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
         // }
 
-        // AtomicReference<Operator<TupleInput, TupleCarStops>> aggRef = new AtomicReference<>();
         Operator<TupleInput, TupleCarStops> agg = null;
-        // Thread reconfigThread = null;
 
         ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
         ThreadCPUMonitor threadCPUMonitor = new ThreadCPUMonitor(Arrays.asList("in", "agg","out"));
@@ -150,11 +145,6 @@ public class QueryCountConsecutiveStops {
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter(), maxWS, waList, wsList, outOfOrder));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
-
-                // reconfig thread
-                // aggRef.set(agg);
-                // reconfigThread = null;
-                // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -162,20 +152,11 @@ public class QueryCountConsecutiveStops {
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter(), outOfOrder));
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
-
-                // reconfig thread
-                // aggRef.set(agg);
-                // reconfigThread = null;
-                // reconfigThread = createReconfigThread(paramCombos, interval, aggRef, policy);
             } else if (policy.equals("preliminary")) {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new WoostAggregateWithPane<>(
                     "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter()));
-                
-                // no reconfig
-                // aggRef.set(agg);
-                // reconfigThread = null;
                 logger.debug("using WoostAggregateWithPane with fixed wa/ws: " + initialParam.wa + "/" + initialParam.ws + " for policy " + policy);
             } else {
                 throw new IllegalArgumentException("unknown policy: " + policy);
@@ -206,9 +187,6 @@ public class QueryCountConsecutiveStops {
         ChangeThreadLogger.close();
         threadCPUMonitor.stopMonitoring();
         q.deActivate();
-
-        // logger.debug("experiment finished, exiting JVM");
-        // System.exit(0); // force JVM to exit
     }
 
 }
