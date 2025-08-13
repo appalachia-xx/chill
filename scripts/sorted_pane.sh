@@ -23,7 +23,7 @@ fi
 # global settings
 duration=(180000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(0 2500 5000 6250 100000) # rate=(max 400,000 160,000 50,000 10,000) # t/s
+nanoSleep_list=(0 2500 5000 6250 100000) # rate=(max 400,000 200,000 160,000 10,000) # t/s
 repetition_list=(1 2 3) 
 
 run_exp() {
