@@ -28,7 +28,7 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
     private long lastEmittedWMWallClockTS = -1; // wall clock ms when last WM was emitted
     private long maxEventTime = -1; // latest event time the tuple was emitted
     private long maxBaseEventTime = -1; // latest event time of baseTS without shifting the tuple's ts
-    private long lastWMTS = Long.MIN_VALUE; // last emitted WM'ts in event  time
+    private long lastWMTS = Long.MIN_VALUE; // last emitted WM'ts in event time
 
     // for REALRATE
     private long firstInvocationTSMs = -1;
@@ -38,7 +38,7 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
     private final boolean outOfOrder; // enable out of order event time ts
     private final long maxSkewMs; // max back in ms
     private final long allowedLatenessMs; // lateness allowness in ms
-    private final double disorderProb; // disorder probs from [0,1]
+    private final double disorderProb; // disorder probs from (0,1]
 
     // sorted constructor
     public SourceRandomLive(InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
@@ -68,8 +68,8 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
         
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         logger.debug("SourceRandomLive init -> injector: " + type +
-                    " watermarkInterval: " + watermarkInterval + 
-                    ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + "t/s": "MAX SPEED") + 
+                    ", watermarkInterval: " + watermarkInterval + 
+                    ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": " MAX SPEED") + 
                     ", tsUnit: " + (tsMills ? "ms" : "sec") + 
                     ", outOfOrder: " + outOfOrder +
                     ", maxSkewMs: " + maxSkewMs + 
@@ -145,7 +145,6 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
         long ts;
         boolean shouldDisorder = outOfOrder && maxSkewMs > 0 && random.nextDouble() < disorderProb;
         if (shouldDisorder) {
-            // logger.debug("change the ts of this tuple");
             // unsorted ts
             long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
             if (maxSkewUnits <= 0) {

@@ -27,6 +27,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
 
     private long earliestWinLeftBoundary = -1;
     private long watermarkEarliestLeftBoundary = -1;
+    private long firstEventWinStart = -1; 
 
     private long totalMemory = 0;
     private long totalWindows = 0;
@@ -116,12 +117,19 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         latestTimestamp = t.getTimestamp();
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
         // logger.debug("tuple's TS/latesetTimeStamp: " + latestTimestamp + ", slidingWinStart: " + slidingWinStart);
+        if (!(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
+            if (firstEventWinStart == -1) {
+                firstEventWinStart = slidingWinStart; // get the slidingWinStart of the first event
+                logger.debug("firstEventWinStart: " + firstEventWinStart);
+            }
+        }
 
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
             long watermark = latestTimestamp;
 
             if (watermarkEarliestLeftBoundary == -1) {
-                watermarkEarliestLeftBoundary = slidingWinStart;
+                // watermarkEarliestLeftBoundary = slidingWinStart;
+                watermarkEarliestLeftBoundary = (firstEventWinStart != -1) ? firstEventWinStart : getEarliestWinStartTS(watermark);
             }
 
             while (watermarkEarliestLeftBoundary + WS < watermark) {

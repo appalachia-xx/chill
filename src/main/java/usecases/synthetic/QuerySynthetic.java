@@ -75,7 +75,7 @@ public class QuerySynthetic {
         options.addOption("maxSkewMs", "maxSkewMs", true, "Max back of out-of-order in ms");
         options.addOption("latenessMs", "allowedLatenessMs", true, "Allowed lateness (for watermark) in ms");
         options.addOption("tsMills", "tsMills", true, "Event time units");
-        options.addOption("disorderProb", "disorderProb", true, "Probability of disordered tuple");
+        options.addOption("disorderProb", "disorderProb", true, "Probability of disordered tuple's ts");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -125,6 +125,13 @@ public class QuerySynthetic {
             long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
             long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
             // long interval = Long.parseLong(cmd.getOptionValue("p"));
+
+            if (tsMills) {
+                waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
+                wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
+                initialwa *= 1000;
+                initialws *= 1000;
+            }
 
             if (waList.isEmpty() || wsList.isEmpty()) {
                 throw new IllegalArgumentException("wa and ws lists cannot be empty!");

@@ -36,6 +36,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long lastSendNano = 0;
     private long lastEmittedWMWallClockTS = -1; // wall clock ms when last WM was emitted
     private long maxEventTime = -1; // latest event time the tuple was emitted
+    private long maxBaseEventTime = -1; // latest event time of baseTS without shifting the tuple's ts
     private long lastWMTS = Long.MIN_VALUE; // last emitted WM'ts in event  time
 
     // for rewind the data
@@ -50,10 +51,11 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private final boolean outOfOrder; // enable out of order event time ts
     private final long maxSkewMs; // max back in ms
     private final long allowedLateness; // lateness allowness in ms
+    private final double disorderProb; // disorder probs from (0,1]
 
     // sorted constructor
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
-        this (path, type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L);
+        this (path, type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L, 0);
 
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         // logger.debug("SourceRandomLive init -> injector: " + type +
@@ -67,7 +69,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     
     // unsorted constrcutor
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills,
-                                boolean outOfOrder, long maxSkewMs, long allowedLatenessMs) {
+                                boolean outOfOrder, long maxSkewMs, long allowedLatenessMs, double disorderProb) {
         Validate.notBlank(path, "path");
         this.path = path;
         // r = new Random();
@@ -78,6 +80,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         this.outOfOrder = outOfOrder;
         this.maxSkewMs = maxSkewMs;
         this.allowedLateness = Math.max(0L, allowedLatenessMs);
+        this.disorderProb = Math.max(0.0, Math.min(1.0, disorderProb));
 
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         logger.debug("SourceRandomLive init -> injector: " + type +
@@ -86,7 +89,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         ", tsUnit: " + (tsMills ? "ms" : "sec") + 
         ", outOfOrder: " + outOfOrder +
         ", maxSkewMs: " + maxSkewMs + 
-        ", allowedLatenessMs: " + allowedLatenessMs);
+        ", allowedLatenessMs: " + allowedLatenessMs + 
+        ", disorderProb: " + disorderProb);
     }
 
     @Override
@@ -169,14 +173,18 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             TupleInput watermark = TupleInput.newWatermark(watermarkTS);
             lastWMTS = watermarkTS;
             lastEmittedWMWallClockTS = System.currentTimeMillis();
-            // logger.debug("source emitted watermark: " + watermark.getTimestamp());
+            logger.debug("source emitted watermark: " + watermark);
             return watermark; // not counted in the injectionrate
         }
 
         // disorder the normal tuple
         long baseTS = result.getTimestamp();
+        if (baseTS > maxBaseEventTime) {
+            maxBaseEventTime = baseTS;
+        }
         long ts;
-        if (outOfOrder && maxSkewMs > 0) {
+        boolean shouldDisorder = outOfOrder && maxSkewMs > 0 && random.nextDouble() < disorderProb;
+        if (shouldDisorder) {
             // unsorted ts
             long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
             if (maxSkewUnits <= 0) {
@@ -184,8 +192,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             } else {
                 long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
                 // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
-                ts = baseTS - disorderTS; // ts within [baseT - maxSkewUnits, baseTS]
-                // logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") - disorderTS (" + disorderTS + ")");
+                ts = baseTS + disorderTS; // ts within [baseT, baseTS + maxSkewUnits]
+                logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") - disorderTS (" + disorderTS + ")");
                 // ts = baseTS - maxSkewUnits;
                 if (ts < 0) {
                     ts = 0; // avoid negative ts
@@ -194,6 +202,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         } else {
             // sorted ts
             ts = baseTS;
+            logger.debug("sorted/unchanged ts: " + ts);
         }
 
         result.setTimestamp(ts); // write back the final ts

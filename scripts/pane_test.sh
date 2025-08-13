@@ -25,7 +25,6 @@ duration=(40000) # ms
 watermark_interval=(200) # ms
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
-disorderProb=(0.3)
 
 
 run_exp() {
@@ -68,18 +67,18 @@ run_exp() {
                 -l ${duration} \
                 -t FIXEDRATE \
                 -n ${nanoSleep} \
-                -watermark ${watermark_interval} \
-                -disorderProb ${disorderProb}"
+                -watermark ${watermark_interval}"
 
                 if [ "$sort" == "unsorted" ]; then
-                    maxSkewMs=2000
+                    maxSkewMs=1500
                     latenessMs=0
+                    disorderProb=0.3
                     if [ "$usecase" == "linearroad" ]; then
                         tsMills=false
                     else
                         tsMills=true
                     fi
-                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -tsMills ${tsMills}"
+                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -disorderProb ${disorderProb} -tsMills ${tsMills}"
                 else 
                     # sorted
                     if [ "$usecase" == "linearroad" ]; then
@@ -87,20 +86,20 @@ run_exp() {
                     else
                         tsMills=true
                     fi
-                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -tsMills {tsMills}"
+                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -disorderProb 0 -tsMills ${tsMills}"
                 fi
 
                 for waws in "${waws_list[@]}"; do
                     IFS=',' read -r wa ws <<<"$waws"
-                    if [ "$usecase" == "synthetic" ]; then
-                        wa_sec=$((wa/1000))
-                        ws_sec=$((ws/1000))
-                    else
-                        wa_sec=$((wa))
-                        ws_sec=$((ws))
-                    fi
+                    # if [ "$usecase" == "synthetic" ]; then
+                    #     wa_sec=$((wa/1000))
+                    #     ws_sec=$((ws/1000))
+                    # else
+                    #     wa_sec=$((wa))
+                    #     ws_sec=$((ws))
+                    # fi
                     # Define id variable with concatenation of values
-                    id1="${duration}/${wa_sec}/${ws_sec}/${rate}/${repetition}"
+                    id1="${duration}/${wa}/${ws}/${rate}/${repetition}"
                     target_folder="${base_folder}/${id1}"
 
                     if [ -d "$target_folder" ]; then
@@ -149,22 +148,17 @@ run_exp() {
         done
     done
 }
+
 # run first group
 run_exp \
-  "3000,13000" \
-  "3000,30000" \
+  "3,13" \
+  "3,30" \
 
 # run second group
 # run_exp \
-#   "3000,15000" \
-#   "7000,15000" \
+#   "3,15" \
+#   "7,15" \
 
 # run third group
-
-# run first group
-# run_exp \
-#   "3,13" \
-#   "3,30" \
-
 
 echo "all experiments are done"

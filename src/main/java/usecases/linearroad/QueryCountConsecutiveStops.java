@@ -73,6 +73,7 @@ public class QueryCountConsecutiveStops {
         options.addOption("maxSkewMs", "maxSkewMs", true, "Max back of out-of-order in ms");
         options.addOption("latenessMs", "allowedLatenessMs", true, "Allowed lateness (for watermark) in ms");
         options.addOption("tsMills", "tsMills", true, "Event time units");
+        options.addOption("disorderProb", "disorderProb", true, "Probability of disordered tuple's ts");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -92,23 +93,15 @@ public class QueryCountConsecutiveStops {
         boolean outOfOrder = Boolean.parseBoolean(cmd.getOptionValue("outOfOrder", "false"));
         long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
         long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("latenessMs", "0"));
+        double disorderProb = Double.parseDouble(cmd.getOptionValue("disorderProb", "0"));
 
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
         
-        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs));
-        logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
-        // boolean useLive = "live".equalsIgnoreCase(inputFile);
-        // if (useLive) {
-        //     // set ts unit --> important!!
-        //     s = q.addBaseSource("in", new SourceReadFromFile(type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs));
-        //     logger.debug("using SourceReadFromFile -> watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
-        // } else {
-        //     s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs));
-        //     logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
-        // }
+        Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs, disorderProb));
+        logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs + ", disorderProb: " + disorderProb);
 
         Operator<TupleInput, TupleCarStops> agg = null;
 
@@ -122,6 +115,13 @@ public class QueryCountConsecutiveStops {
             long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
             long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
             // long interval = Long.parseLong(cmd.getOptionValue("p"));
+
+            if (tsMills) {
+                waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
+                wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
+                initialwa *= 1000;
+                initialws *= 1000;
+            }
 
             if (waList.isEmpty() || wsList.isEmpty()) {
                 throw new IllegalArgumentException("wa and ws lists cannot be empty!");
