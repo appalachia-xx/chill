@@ -3,7 +3,7 @@
 # Define base folder and input file
 usecase=$1 # linearroad/synthetic
 sort=$2 # sorted/unsorted
-policy=$3 # strict/restart/preliminary
+policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
@@ -25,6 +25,7 @@ duration=(40000) # ms
 watermark_interval=(200) # ms
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
+disorderProb=(0.3)
 
 
 run_exp() {
@@ -67,32 +68,37 @@ run_exp() {
                 -l ${duration} \
                 -t FIXEDRATE \
                 -n ${nanoSleep} \
-                -watermark ${watermark_interval}"
+                -watermark ${watermark_interval} \
+                -disorderProb ${disorderProb}"
 
                 if [ "$sort" == "unsorted" ]; then
-                    maxSkewMs=1000
+                    maxSkewMs=2000
                     latenessMs=0
                     if [ "$usecase" == "linearroad" ]; then
-                        tsMillis=false
+                        tsMills=false
                     else
-                        tsMillis=true
+                        tsMills=true
                     fi
-                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -tsMillis ${tsMills}"
+                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -tsMills ${tsMills}"
                 else 
                     # sorted
                     if [ "$usecase" == "linearroad" ]; then
-                        tsMillis=false
+                        tsMills=false
                     else
-                        tsMillis=true
+                        tsMills=true
                     fi
-                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -tsMillis {tsMills}"
+                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -tsMills {tsMills}"
                 fi
 
                 for waws in "${waws_list[@]}"; do
                     IFS=',' read -r wa ws <<<"$waws"
-                    wa_sec=$((wa/1000))
-                    ws_sec=$((ws/1000))
-                    
+                    if [ "$usecase" == "synthetic" ]; then
+                        wa_sec=$((wa/1000))
+                        ws_sec=$((ws/1000))
+                    else
+                        wa_sec=$((wa))
+                        ws_sec=$((ws))
+                    fi
                     # Define id variable with concatenation of values
                     id1="${duration}/${wa_sec}/${ws_sec}/${rate}/${repetition}"
                     target_folder="${base_folder}/${id1}"
@@ -154,5 +160,11 @@ run_exp \
 #   "7000,15000" \
 
 # run third group
+
+# run first group
+# run_exp \
+#   "3,13" \
+#   "3,30" \
+
 
 echo "all experiments are done"

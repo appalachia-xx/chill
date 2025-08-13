@@ -91,7 +91,7 @@ public class QueryCountConsecutiveStops {
         boolean tsMills = Boolean.parseBoolean(cmd.getOptionValue("tsMills", "true"));
         boolean outOfOrder = Boolean.parseBoolean(cmd.getOptionValue("outOfOrder", "false"));
         long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
-        long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("lateness", "0"));
+        long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("latenessMs", "0"));
 
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));

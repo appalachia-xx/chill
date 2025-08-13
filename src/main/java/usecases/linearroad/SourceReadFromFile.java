@@ -51,7 +51,21 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private final long maxSkewMs; // max back in ms
     private final long allowedLateness; // lateness allowness in ms
 
+    // sorted constructor
+    public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
+        this (path, type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L);
 
+        injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
+        // logger.debug("SourceRandomLive init -> injector: " + type +
+        // ", watermarkInterval: " + watermarkInterval + 
+        // ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
+        // ", tsUnit: " + (tsMills ? "ms" : "sec") + 
+        // ", outOfOrder: " + outOfOrder +
+        // ", maxSkewMs: " + maxSkewMs + 
+        // ", allowedLatenessMs: " + allowedLatenessMs);
+    }
+    
+    // unsorted constrcutor
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills,
                                 boolean outOfOrder, long maxSkewMs, long allowedLatenessMs) {
         Validate.notBlank(path, "path");
@@ -68,7 +82,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         logger.debug("SourceRandomLive init -> injector: " + type +
         " watermarkInterval: " + watermarkInterval + 
-        ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + "t/s": "MAX SPEED") + 
+        ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
         ", tsUnit: " + (tsMills ? "ms" : "sec") + 
         ", outOfOrder: " + outOfOrder +
         ", maxSkewMs: " + maxSkewMs + 

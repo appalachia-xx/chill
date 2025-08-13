@@ -160,10 +160,10 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         if (!outOfOrder) {
             // check timestamps are not decreasing
-            logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
+            // logger.debug("sorted: " + !outOfOrder + ", checking the if the ts is decreasing");
             checkIncreasingTimestamps(t);
         } else if (outOfOrder) {
-            logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
+            // logger.debug("unsorted: " + outOfOrder + ", skipping checking if the ts is decreasing");
         }
         latestTimestamp = t.getTimestamp();
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
@@ -216,7 +216,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // watermark triggeres the sliding window to (merge the panes + return the results)
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
             long watermark = latestTimestamp;
-            // logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
+            logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
             if (watermarkEarliestLeftBoundary == -1) {
                 watermarkEarliestLeftBoundary = slidingWinStart;
@@ -254,7 +254,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     watermarkEarliestLeftBoundary += currentWA;
                 }
             }
-            // logger.debug("returned result in watermark loop: " + result);
+            logger.debug("returned result in watermark loop: " + result);
             return result;
         }
 

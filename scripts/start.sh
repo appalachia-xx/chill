@@ -11,6 +11,6 @@
 # ./scripts/pane_test.sh synthetic sorted restart pane
 # ./scripts/pane_test.sh synthetic sorted strict pane
 
-./scripts/sorted_pane.sh synthetic unsorted _ sw
+# ./scripts/sorted_pane.sh synthetic unsorted _ sw
 ./scripts/sorted_pane.sh synthetic unsorted restart pane
 ./scripts/sorted_pane.sh synthetic unsorted strict pane
