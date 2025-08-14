@@ -150,9 +150,9 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
             if (maxSkewUnits <= 0) {
                 ts = baseTS;
             } else {
-                long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
+                long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is forwarded
                 // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
-                ts = baseTS + disorderTS; // ts within [baseT, baseTS + maxSkewUnits]
+                ts = baseTS + disorderTS; // ts within [baseTS, baseTS + maxSkewUnits]
                 logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") + disorderTS (" + disorderTS + ")");
                 // ts = baseTS - maxSkewUnits;
                 if (ts < 0) {

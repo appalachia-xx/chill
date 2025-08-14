@@ -9,7 +9,11 @@ mode=$4 # pane/sw (single window)
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
-    input_file="/home/vincenzo/woost/data/input/input.txt"
+    if [ "$sort" == "sorted" ]; then
+        input_file="/home/vincenzo/woost/data/input/input.txt"
+    else
+        input_file="/home/jingyu/data/chill_linearroad/input_unsorted.txt"
+    fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
     # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
@@ -91,13 +95,6 @@ run_exp() {
 
                 for waws in "${waws_list[@]}"; do
                     IFS=',' read -r wa ws <<<"$waws"
-                    # if [ "$usecase" == "synthetic" ]; then
-                    #     wa_sec=$((wa/1000))
-                    #     ws_sec=$((ws/1000))
-                    # else
-                    #     wa_sec=$((wa))
-                    #     ws_sec=$((ws))
-                    # fi
                     # Define id variable with concatenation of values
                     id1="${duration}/${wa}/${ws}/${rate}/${repetition}"
                     target_folder="${base_folder}/${id1}"

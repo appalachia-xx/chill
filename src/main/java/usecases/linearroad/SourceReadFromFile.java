@@ -85,7 +85,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         logger.debug("SourceRandomLive init -> injector: " + type +
         " watermarkInterval: " + watermarkInterval + 
-        ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
+        ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": " MAX SPEED") + 
         ", tsUnit: " + (tsMills ? "ms" : "sec") + 
         ", outOfOrder: " + outOfOrder +
         ", maxSkewMs: " + maxSkewMs + 
@@ -183,27 +183,29 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             maxBaseEventTime = baseTS;
         }
         long ts;
-        boolean shouldDisorder = outOfOrder && maxSkewMs > 0 && random.nextDouble() < disorderProb;
-        if (shouldDisorder) {
-            // unsorted ts
-            long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
-            if (maxSkewUnits <= 0) {
-                ts = baseTS;
-            } else {
-                long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
-                // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
-                ts = baseTS + disorderTS; // ts within [baseT, baseTS + maxSkewUnits]
-                logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") - disorderTS (" + disorderTS + ")");
-                // ts = baseTS - maxSkewUnits;
-                if (ts < 0) {
-                    ts = 0; // avoid negative ts
-                }
-            }
-        } else {
-            // sorted ts
-            ts = baseTS;
-            logger.debug("sorted/unchanged ts: " + ts);
-        }
+        // boolean shouldDisorder = outOfOrder && maxSkewMs > 0 && random.nextDouble() < disorderProb;
+        // if (shouldDisorder) {
+        //     // unsorted ts
+        //     long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
+        //     if (maxSkewUnits <= 0) {
+        //         ts = baseTS;
+        //     } else {
+        //         long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
+        //         // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
+        //         ts = baseTS + disorderTS; // ts within [baseT, baseTS + maxSkewUnits]
+        //         logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") + disorderTS (" + disorderTS + ")");
+        //         // ts = baseTS - maxSkewUnits;
+        //         if (ts < 0) {
+        //             ts = 0; // avoid negative ts
+        //         }
+        //     }
+        // } else {
+        //     // sorted ts
+        //     ts = baseTS;
+        //     logger.debug("sorted/unchanged ts: " + ts);
+        // }
+        ts = baseTS;
+        logger.debug("tuple's ts: " + ts);
 
         result.setTimestamp(ts); // write back the final ts
 

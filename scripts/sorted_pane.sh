@@ -9,7 +9,11 @@ mode=$4 # pane/sw (single window)
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
-    input_file="/home/vincenzo/woost/data/input/input.txt"
+    if [ "$sort" == "sorted" ]; then
+        input_file="/home/vincenzo/woost/data/input/input.txt"
+    else
+        input_file="/home/jingyu/data/chill_linearroad/input_unsorted.txt"
+    fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
     # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
@@ -23,7 +27,7 @@ fi
 # global settings
 duration=(180000) # ms  
 watermark_interval=(200) # ms
-nanoSleep_list=(0 2500 5000 6250 100000) # rate=(max 400,000 200,000 160,000 10,000) # t/s
+nanoSleep_list=(0 2500 5000 6250 100000 500000) # rate=(max 400,000 200,000 160,000 10,000 2,000) # t/s
 repetition_list=(1 2 3) 
 
 
@@ -70,7 +74,7 @@ run_exp() {
                 -watermark ${watermark_interval}"
 
                 if [ "$sort" == "unsorted" ]; then
-                    maxSkewMs=1500
+                    maxSkewMs=2000
                     latenessMs=0
                     disorderProb=0.3
                     if [ "$usecase" == "linearroad" ]; then
@@ -91,13 +95,6 @@ run_exp() {
 
                 for waws in "${waws_list[@]}"; do
                     IFS=',' read -r wa ws <<<"$waws"
-                    # if [ "$usecase" == "synthetic" ]; then
-                    #     wa_sec=$((wa/1000))
-                    #     ws_sec=$((ws/1000))
-                    # else
-                    #     wa_sec=$((wa))
-                    #     ws_sec=$((ws))
-                    # fi
                     # Define id variable with concatenation of values
                     id1="${duration}/${wa}/${ws}/${rate}/${repetition}"
                     target_folder="${base_folder}/${id1}"
@@ -148,15 +145,15 @@ run_exp() {
         done
     done
 }
-# run first group
+# run first group in sec
 run_exp \
-  "1000,120000" \
-  "4000,120000" \
+  "1,120" \
+  "4,120"
 
 # run second group
 run_exp \
-  "7000,50000" \
-  "7000,130000" \
+  "7,50" \
+  "7,130"
 
 # run third group
 
