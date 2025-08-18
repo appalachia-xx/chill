@@ -45,13 +45,6 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
         this (type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L, 0);
 
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
-        // logger.debug("SourceRandomLive init -> injector: " + type +
-        // ", watermarkInterval: " + watermarkInterval + 
-        // ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
-        // ", tsUnit: " + (tsMills ? "ms" : "sec") + 
-        // ", outOfOrder: " + outOfOrder +
-        // ", maxSkewMs: " + maxSkewMs + 
-        // ", allowedLatenessMs: " + allowedLatenessMs);
     }
 
     // unsorted constrcutor

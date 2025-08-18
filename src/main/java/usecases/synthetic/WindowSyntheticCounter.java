@@ -13,6 +13,7 @@ import java.util.HashMap;
 
 import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
+import usecases.linearroad.TupleCarStops;
 import woost.WoostAggregate;
 import woost.WoostTimeWindow;
 
@@ -79,15 +80,32 @@ public class WindowSyntheticCounter implements WoostTimeWindow<SyntheticInput, S
     }
 
     // only for nopane
+    // public SyntheticOutput getAggregatedResult() {
+    //     long count = 0;
+    //     for (List<Long> timestamps: keyCounts.values()) {
+    //         count += timestamps.size();
+    //     }
+    //     if (count == 0) {
+    //         return null;
+    //     }
+    //     return new SyntheticOutput(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
+    // }
+
     public SyntheticOutput getAggregatedResult() {
-        long count = 0;
-        for (List<Long> timestamps: keyCounts.values()) {
-            count += timestamps.size();
-        }
-        if (count == 0) {
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
+        List<Long> timestamps = keyCounts.get(key);
+        if (timestamps == null || timestamps.isEmpty()) {
             return null;
         }
-        return new SyntheticOutput(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
+
+        long count = timestamps.stream().filter(ts -> ts >= winStart && ts < winEnd).count();
+
+        if (count == 0) return null;
+
+        return new SyntheticOutput(winStart, Long.parseLong(key), (int) count, latestStimulus);
     }
 
     public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {

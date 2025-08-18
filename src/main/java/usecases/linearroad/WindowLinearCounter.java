@@ -123,14 +123,6 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
     public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
         List<TupleCarStops> result = new ArrayList<>();
-        // for (Map.Entry<String, Integer> entry: keyCounts.entrySet()) {
-        //     result.add(new TupleCarStops(
-        //         paneStartTime,
-        //         entry.getKey(), 
-        //         entry.getValue(), 
-        //         stimulus));
-        // }
-        // return result;
         for (Map.Entry<String, List<Long>> entry: keyCounts.entrySet()) {
             String key = entry.getKey();
             List<Long> timestamps = entry.getValue();
