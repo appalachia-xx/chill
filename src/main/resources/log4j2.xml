@@ -22,6 +22,9 @@
         <Logger name="usecases.linearroad.QueryCountConsecutiveStops" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>
+        <Logger name="usecases.linearroad.WindowLinearCounter" level="debug" additivity="false" includeLocation="true">
+            <AppenderRef ref="Console" />
+        </Logger>
         <Logger name="usecases.linearroad.SourceReadFromFile" level="debug" additivity="false" includeLocation="true">
             <AppenderRef ref="Console" />
         </Logger>

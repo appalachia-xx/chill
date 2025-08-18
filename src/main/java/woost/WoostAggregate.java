@@ -1,9 +1,11 @@
 package woost;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Map.Entry;
 
@@ -17,6 +19,8 @@ import util.WatermarkTuple;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+
+import util.ChangeThreadLogger;
 
 @SuppressWarnings("unchecked")
 public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
@@ -40,6 +44,9 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
 
+    private volatile long currentWA;
+    private volatile long currentWS;
+    private volatile boolean switchTriggered = false;
     private final boolean outOfOrder;
 
     public WoostAggregate(
@@ -54,6 +61,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
         windows = new HashMap<>();
         this.aggregateWindow = aggregateWindow;
+        this.currentWA = super.WA;
+        this.currentWS = super.WS;
         this.outOfOrder = outOfOrder;
 
         throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
@@ -62,6 +71,28 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+
+        ChangeThreadLogger.log("SW-init", this.currentWA, this.currentWS);
+        logger.debug("initialized WoostAggregate with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
+    }
+
+    public synchronized void setWindowParams(long ws, long wa) {
+        this.currentWA = wa;
+        this.currentWS = ws;
+        this.switchTriggered = true;
+        ChangeThreadLogger.log("SW-setWindowParams", this.currentWA, this.currentWS);
+        logger.debug("update wa/ws: " + this.currentWA + "/" + this.currentWS + ", switchTriggered has changed to " + this.switchTriggered);
+
+        // clear old states
+    }
+
+    public long getEarliestWinStartTS(long ts) {
+        long wa = currentWA;
+        long ws = currentWS;
+        long ws_wa_ceil = (long) Math.ceil((double) ws / wa);
+        long ws_wa_ceil_minus_1 = ws_wa_ceil - 1L;
+        long contributing = (ts % wa >= ws % wa && ws % wa != 0L) ? ws_wa_ceil_minus_1 : ws_wa_ceil;
+        return Math.max((ts / wa - contributing + 1) * wa, 0);
     }
 
     @Override
@@ -99,7 +130,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     public List<OUT> processTupleIn1(IN t) {
         throughputMetric.record(1);
 
-        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -130,15 +161,16 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             if (watermarkEarliestLeftBoundary == -1) {
                 // watermarkEarliestLeftBoundary = slidingWinStart;
                 watermarkEarliestLeftBoundary = (firstEventWinStart != -1) ? firstEventWinStart : getEarliestWinStartTS(watermark);
+                logger.debug("initial watermarkEarliestLeftBounday: " + watermarkEarliestLeftBoundary);
             }
 
-            while (watermarkEarliestLeftBoundary + WS < watermark) {
+            while (watermarkEarliestLeftBoundary + currentWS < watermark) {
                 i1 = windows.entrySet().iterator();
                 while (i1.hasNext()) {
                     e1 = i1.next();
                     String key = e1.getKey();
                     WoostTimeWindow<IN, OUT> window = e1.getValue();
-                    // logger.debug("processing key: " + key + ", windows: " + windows);
+                    // logger.debug("processing key: " + key);
                     window.setLatestStimulus(t.getStimulus());
     
                     OUT outT = window.getAggregatedResult();
@@ -149,7 +181,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     tuplesChange -= window.getNumberOfTuples();
                     memoryChange -= window.getSizeInBytes();
                     // logger.debug("(before slideTo) tupleChanges = " + tuplesChange + ", memoryChange = " + memoryChange);
-                    window.slideTo(earliestWinLeftBoundary + WA);
+                    window.slideTo(watermarkEarliestLeftBoundary + currentWA);
                     tuplesChange += window.getNumberOfTuples();
                     memoryChange += window.getSizeInBytes();
                     // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
@@ -161,11 +193,27 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     }
                     // logger.debug("windowsChange = " + windowsChange);
                 }
-                logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + WS) + "): " + result);
-                watermarkEarliestLeftBoundary += WA;
+                logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + result);
+                watermarkEarliestLeftBoundary += currentWA;
             }
-            // logger.debug("returned result in watermark loop: " + result);
+            logger.debug("returned result in watermark loop: " + result);
             return result;
+        }
+
+        // when changing the (wa,ws)
+        if (switchTriggered) {
+            logger.debug("windowCombo triggered swtich, finialize previous window only");
+
+            // clear all old windows
+            windows.clear();
+            earliestWinLeftBoundary = getEarliestWinStartTS(t.getTimestamp());
+            watermarkEarliestLeftBoundary = earliestWinLeftBoundary;
+            firstEventWinStart = -1;
+
+            switchTriggered = false;
+            logger.debug("(in switchtriggered) cleared all state, watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+            logger.debug("Triggered reconfiguration again at ts=" + t.getTimestamp());
+            return new LinkedList<>(); // do not emit result
         }
 
         String k = keyExtractor.getKey(t);

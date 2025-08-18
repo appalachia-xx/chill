@@ -47,7 +47,6 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
     public void slideTo (long ts) {
         currentWinLeftBoundary = ts;
-        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
         for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, List<Long>> entry = it.next();
             List<Long> timestamps = entry.getValue();
@@ -62,7 +61,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
                 // logger.debug("remove keys: " + entry.getKey());
             }
         }
-        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
+        logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
     public void add (TupleInput t) {

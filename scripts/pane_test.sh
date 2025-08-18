@@ -25,37 +25,38 @@ else
 fi
 
 # global settings
-duration=(40000) # ms  
+duration=(15000) # ms  
 watermark_interval=(200) # ms
+interval=(5000)
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
 
 
 run_exp() {
-    local -a waws_list=("$@")
+    # local -a waws_list=("$@")
 
-    if [ "$mode" == "sw" ]; then
-        policy="nopolicy"
-    fi
+    # if [ "$mode" == "sw" ]; then
+    #     policy="nopolicy"
+    # fi
 
-    declare -A wa_set=()
-    declare -A ws_set=()
-    for waws in "${waws_list[@]}"; do
-        IFS=',' read -r wa ws <<<"$waws"
-        wa_set["$wa"]=1
-        ws_set["$ws"]=1
-    done
-    # concat to a string of commas
-    local was=""
-    local wss=""
-    local first=1
-    for wa in "${!wa_set[@]}"; do
-        if [ $first -eq 1 ]; then was="$wa"; first=0; else was="${was},${wa}"; fi
-    done
-    first=1
-    for ws in "${!ws_set[@]}"; do
-        if [ $first -eq 1 ]; then wss="$ws"; first=0; else wss="${wss},${ws}"; fi
-    done
+    # declare -A wa_set=()
+    # declare -A ws_set=()
+    # for waws in "${waws_list[@]}"; do
+    #     IFS=',' read -r wa ws <<<"$waws"
+    #     wa_set["$wa"]=1
+    #     ws_set["$ws"]=1
+    # done
+    # # concat to a string of commas
+    # local was=""
+    # local wss=""
+    # local first=1
+    # for wa in "${!wa_set[@]}"; do
+    #     if [ $first -eq 1 ]; then was="$wa"; first=0; else was="${was},${wa}"; fi
+    # done
+    # first=1
+    # for ws in "${!ws_set[@]}"; do
+    #     if [ $first -eq 1 ]; then wss="$ws"; first=0; else wss="${wss},${ws}"; fi
+    # done
 
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
@@ -71,7 +72,8 @@ run_exp() {
                 -l ${duration} \
                 -t FIXEDRATE \
                 -n ${nanoSleep} \
-                -watermark ${watermark_interval}"
+                -watermark ${watermark_interval} \
+                -p ${interval}"
 
                 if [ "$sort" == "unsorted" ]; then
                     maxSkewMs=1500
@@ -93,10 +95,12 @@ run_exp() {
                     common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -disorderProb 0 -tsMills ${tsMills}"
                 fi
 
-                for waws in "${waws_list[@]}"; do
-                    IFS=',' read -r wa ws <<<"$waws"
+                # for waws in "${waws_list[@]}"; do
+                #     IFS=',' read -r wa ws <<<"$waws"
                     # Define id variable with concatenation of values
-                    id1="${duration}/${wa}/${ws}/${rate}/${repetition}"
+                    was=$(IFS=, ; echo "${wa_list[*]}")
+                    wss=$(IFS=, ; echo "${ws_list[*]}")
+                    id1="${duration}/${was}/${wss}/${rate}/${repetition}"
                     target_folder="${base_folder}/${id1}"
 
                     if [ -d "$target_folder" ]; then
@@ -115,16 +119,14 @@ run_exp() {
                         args="-s ${target_folder} \
                         -wa ${was} \
                         -ws ${wss} \
-                        -initialwa ${wa} \
-                        -initialws ${ws} \
                         -policy ${policy} \
                         -e true \
                         ${common_args}"
 
                     else
                         args="-s ${target_folder} \
-                        -wa ${wa} \
-                        -ws ${ws} \
+                        -wa ${was} \
+                        -ws ${wss} \
                         -policy ${policy} \
                         -e false \
                         ${common_args}"
@@ -140,16 +142,17 @@ run_exp() {
                                     -Dexec.args="${args}" \
                                     -Dexec.redirectOutput=true >> "$log_file" 2>&1
                     # done
-                done
+                # done
             done
         done
     done
 }
 
+wa_list=(3)
+ws_list=(13 30)
+
 # run first group
-run_exp \
-  "3,13" \
-  "3,30" \
+run_exp wa_list[@] ws_list[@]
 
 # run second group
 # run_exp \

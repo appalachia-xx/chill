@@ -205,7 +205,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         //     logger.debug("sorted/unchanged ts: " + ts);
         // }
         ts = baseTS;
-        logger.debug("tuple's ts: " + ts);
+        // logger.debug("tuple's ts: " + ts);
 
         result.setTimestamp(ts); // write back the final ts
 

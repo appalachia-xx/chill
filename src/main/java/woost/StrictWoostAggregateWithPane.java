@@ -28,6 +28,7 @@ import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
 import util.PaneCalculator;
+import util.StrictPanePatternGenerator;
 // import util.StrictPanePatternGenerator;
 // import util.PaneSizeGenerator;
 import util.WatermarkTuple;
@@ -60,6 +61,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private volatile long currentWS;
     private volatile long currentWA;
     private final long maxWS;
+    private volatile boolean switchTriggered = false;
     // private final PaneSizeGenerator paneSizeGenerator;
     private final PaneCalculator paneCalculator;
     private final boolean outOfOrder;
@@ -105,6 +107,16 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         logger.debug("maxWS = " + maxWS);
         ChangeThreadLogger.log("Strict-init", this.currentWA, this.currentWS);
         logger.debug("initialized StrictWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
+    }
+
+    public synchronized void setWindowParams(long ws, long wa) {
+        this.currentWA = wa;
+        this.currentWS = ws;
+        this.switchTriggered = false;
+        ChangeThreadLogger.log("Strict-setWindoewParams", this.currentWA, this.currentWS);
+        logger.debug("update wa/ws: " + this.currentWA + "/" + this.currentWS + ", switchTriggered has changed to " + this.switchTriggered);
+
+        // clear old states
     }
 
     public long getEarliestWinStartTS(long ts) {
@@ -278,6 +290,53 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 }
             }
             logger.debug("returned result in watermark loop: " + result);
+            return result;
+        }
+
+        // when change the (wa, ws)
+        if (switchTriggered) {
+            logger.debug("window combo switch trigger, finalize previous sliding window early");
+
+            List<OUT> panesToAgg = new ArrayList<>();
+            
+            logger.debug("globalPaneResults in switchTriggered: " + globalPaneResults);
+            for (Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
+                long paneST = entry.getKey();
+                boolean inValidWin = (earliestWinLeftBoundary != -1 && paneST >= earliestWinLeftBoundary && paneST < t.getTimestamp());
+                
+                if (inValidWin) {
+                    logger.debug("collect the result in switchTriggered for paneST " + paneST + " and earliestWinLeftBoundary " + earliestWinLeftBoundary);
+                    List<OUT> paneResult = entry.getValue();
+                    if (paneResult != null) {
+                        panesToAgg.addAll(paneResult);
+                    }
+                }
+            }
+            
+            List<OUT> shortSlidingWinResult = aggregateWindow.mergeSlidingWin(panesToAgg, earliestWinLeftBoundary, t.getStimulus());
+            result.addAll(shortSlidingWinResult);
+
+            // paneTimeStampsMap.clear();
+            // loggedSlidingWinStarts.clear();
+            switchTriggered = false;
+            logger.debug("switchTriiggered has changed to " + switchTriggered);
+            earliestWinLeftBoundary = getEarliestWinStartTS(t.getTimestamp());
+            watermarkEarliestLeftBoundary = earliestWinLeftBoundary;
+            lastPaneStart = paneCalculator.getPaneStartStrict(t.getTimestamp());
+            // StrictPanePatternGenerator.ensurePaneTSInitialized(
+            //     t.getTimestamp(),
+            //     earliestWinLeftBoundary,
+            //     currentWS,
+            //     paneTimeStampsMap,
+            //     loggedSlidingWinStarts);
+            // lastPaneStart = StrictPanePatternGenerator.getPaneST(
+            //     t.getTimestamp(), 
+            //     getEarliestWinStartTS(t.getTimestamp()), 
+            //     currentWS, 
+            //     paneTimeStampsMap,
+            //     loggedSlidingWinStarts);
+            logger.debug("(in switchTriggered) lastPaneStart: " + lastPaneStart + ", watermarkEarliestWinLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
+            logger.debug("returned finalized early/short window result: " + result);
             return result;
         }
 
