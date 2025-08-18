@@ -173,7 +173,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     // logger.debug("processing key: " + key);
                     window.setLatestStimulus(t.getStimulus());
     
-                    OUT outT = window.getAggregatedResult();
+                    // OUT outT = window.getAggregatedResult();
+                    OUT outT = window.getAggregatedResult(watermarkEarliestLeftBoundary, watermarkEarliestLeftBoundary + currentWS);
                     if (outT != null) {
                         result.add(outT);
                     }
@@ -193,7 +194,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     }
                     // logger.debug("windowsChange = " + windowsChange);
                 }
-                logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + result);
+                logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                 watermarkEarliestLeftBoundary += currentWA;
             }
             logger.debug("returned result in watermark loop: " + result);
@@ -211,8 +212,8 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             firstEventWinStart = -1;
 
             switchTriggered = false;
-            logger.debug("(in switchtriggered) cleared all state, watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
-            logger.debug("Triggered reconfiguration again at ts=" + t.getTimestamp());
+            logger.debug("(in switchtriggered) cleared all state, watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary + " at tuple: " + t);
+            logger.debug("Triggered reconfiguration again at ts=" + t.getTimestamp() + " from the tuple; " + t);
             return new LinkedList<>(); // do not emit result
         }
 

@@ -112,7 +112,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     public synchronized void setWindowParams(long ws, long wa) {
         this.currentWA = wa;
         this.currentWS = ws;
-        this.switchTriggered = false;
+        this.switchTriggered = true;
         ChangeThreadLogger.log("Strict-setWindoewParams", this.currentWA, this.currentWS);
         logger.debug("update wa/ws: " + this.currentWA + "/" + this.currentWS + ", switchTriggered has changed to " + this.switchTriggered);
 
@@ -178,7 +178,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
-                if (entry.getKey() <= pendingCleanupThreshold) {
+                if (entry.getKey() < pendingCleanupThreshold) {
                     iterToRemove.remove();
                 }
             }   
@@ -205,7 +205,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         }
 
         long paneStartTime = paneCalculator.getPaneStartStrict(latestTimestamp);
-        logger.debug("paneStartTime: " + paneStartTime);
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
@@ -213,7 +212,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             for (Map.Entry<String, WoostTimeWindow<IN, OUT>> entry: paneWindows.entrySet()) {
                 String key = entry.getKey();
                 WoostTimeWindow<IN, OUT> pastPane = entry.getValue();
-                logger.debug("processing key: " + key + ", pane/window: " + pastPane);
+                // logger.debug("processing key: " + key + ", pane/window: " + pastPane);
                 
                 pastPane.setLatestStimulus(t.getStimulus());
                 paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
@@ -245,7 +244,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             globalPaneResults.putAll(paneResultMap);
             // logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;
-            logger.debug("lastPanStart: " + lastPaneStart);
         }
 
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
@@ -319,22 +317,11 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             // paneTimeStampsMap.clear();
             // loggedSlidingWinStarts.clear();
             switchTriggered = false;
-            logger.debug("switchTriiggered has changed to " + switchTriggered);
+            logger.debug("switchTriggered has changed to " + switchTriggered);
             earliestWinLeftBoundary = getEarliestWinStartTS(t.getTimestamp());
             watermarkEarliestLeftBoundary = earliestWinLeftBoundary;
             lastPaneStart = paneCalculator.getPaneStartStrict(t.getTimestamp());
-            // StrictPanePatternGenerator.ensurePaneTSInitialized(
-            //     t.getTimestamp(),
-            //     earliestWinLeftBoundary,
-            //     currentWS,
-            //     paneTimeStampsMap,
-            //     loggedSlidingWinStarts);
-            // lastPaneStart = StrictPanePatternGenerator.getPaneST(
-            //     t.getTimestamp(), 
-            //     getEarliestWinStartTS(t.getTimestamp()), 
-            //     currentWS, 
-            //     paneTimeStampsMap,
-            //     loggedSlidingWinStarts);
+
             logger.debug("(in switchTriggered) lastPaneStart: " + lastPaneStart + ", watermarkEarliestWinLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
             logger.debug("returned finalized early/short window result: " + result);
             return result;

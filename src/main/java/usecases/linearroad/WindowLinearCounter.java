@@ -61,7 +61,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
                 // logger.debug("remove keys: " + entry.getKey());
             }
         }
-        logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
+        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
     public void add (TupleInput t) {
@@ -78,15 +78,32 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
     }
 
     // only for nopane        
+    // public TupleCarStops getAggregatedResult() {
+    //     long count = 0;
+    //     for (List<Long> timestamps: keyCounts.values()) {
+    //         count += timestamps.size();
+    //     }
+    //     if (count == 0) {
+    //         return null;
+    //     }
+    //     return new TupleCarStops(currentWinLeftBoundary, key, (int) count, latestStimulus);
+    // }
+
     public TupleCarStops getAggregatedResult() {
-        long count = 0;
-        for (List<Long> timestamps: keyCounts.values()) {
-            count += timestamps.size();
-        }
-        if (count == 0) {
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
+        List<Long> timestamps = keyCounts.get(key);
+        if (timestamps == null || timestamps.isEmpty()) {
             return null;
         }
-        return new TupleCarStops(currentWinLeftBoundary, key, (int) count, latestStimulus);
+
+        long count = timestamps.stream().filter(ts -> ts >= winStart && ts < winEnd).count();
+
+        if (count == 0) return null;
+
+        return new TupleCarStops(winStart, key, (int) count, latestStimulus);
     }
 
     public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {

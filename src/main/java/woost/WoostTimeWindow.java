@@ -20,4 +20,6 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
     List<OUT> mergeSlidingWin(List<OUT> panes, long winStart, long stimulus);
 
     List<OUT> getAggregatedResultPerKey(long paneStartTime, long stimulus);
+
+    OUT getAggregatedResult(long winStart, long winEnd);
 }

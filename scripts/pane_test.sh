@@ -33,31 +33,6 @@ repetition_list=(1)
 
 
 run_exp() {
-    # local -a waws_list=("$@")
-
-    # if [ "$mode" == "sw" ]; then
-    #     policy="nopolicy"
-    # fi
-
-    # declare -A wa_set=()
-    # declare -A ws_set=()
-    # for waws in "${waws_list[@]}"; do
-    #     IFS=',' read -r wa ws <<<"$waws"
-    #     wa_set["$wa"]=1
-    #     ws_set["$ws"]=1
-    # done
-    # # concat to a string of commas
-    # local was=""
-    # local wss=""
-    # local first=1
-    # for wa in "${!wa_set[@]}"; do
-    #     if [ $first -eq 1 ]; then was="$wa"; first=0; else was="${was},${wa}"; fi
-    # done
-    # first=1
-    # for ws in "${!ws_set[@]}"; do
-    #     if [ $first -eq 1 ]; then wss="$ws"; first=0; else wss="${wss},${ws}"; fi
-    # done
-
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
@@ -95,53 +70,49 @@ run_exp() {
                     common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -disorderProb 0 -tsMills ${tsMills}"
                 fi
 
-                # for waws in "${waws_list[@]}"; do
-                #     IFS=',' read -r wa ws <<<"$waws"
-                    # Define id variable with concatenation of values
-                    was=$(IFS=, ; echo "${wa_list[*]}")
-                    wss=$(IFS=, ; echo "${ws_list[*]}")
-                    id1="${duration}/${was}/${wss}/${rate}/${repetition}"
-                    target_folder="${base_folder}/${id1}"
+                was=$(IFS=, ; echo "${wa_list[*]}")
+                wss=$(IFS=, ; echo "${ws_list[*]}")
+                id1="${duration}/${was}/${wss}/${rate}/${repetition}"
+                target_folder="${base_folder}/${id1}"
 
-                    if [ -d "$target_folder" ]; then
-                        echo "cleaning stats files"
-                        rm -rf "${target_folder:?}"/*
+                if [ -d "$target_folder" ]; then
+                    echo "cleaning stats files"
+                    rm -rf "${target_folder:?}"/*
+                fi
+                # Create folder with id in base folder
+                mkdir -p "$target_folder"
+
+                if [ "$mode" == "pane" ]; then
+                    if [ "$policy" == "nopolicy" ]; then
+                        echo "invalid: pane mode with nopolicy"
+                        exit 1
                     fi
-                    # Create folder with id in base folder
-                    mkdir -p "$target_folder"
 
-                    if [ "$mode" == "pane" ]; then
-                        if [ "$policy" == "nopolicy" ]; then
-                            echo "invalid: pane mode with nopolicy"
-                            exit 1
-                        fi
+                    args="-s ${target_folder} \
+                    -wa ${was} \
+                    -ws ${wss} \
+                    -policy ${policy} \
+                    -e true \
+                    ${common_args}"
 
-                        args="-s ${target_folder} \
-                        -wa ${was} \
-                        -ws ${wss} \
-                        -policy ${policy} \
-                        -e true \
-                        ${common_args}"
+                else
+                    args="-s ${target_folder} \
+                    -wa ${was} \
+                    -ws ${wss} \
+                    -policy ${policy} \
+                    -e false \
+                    ${common_args}"
+                fi
+                
+                log_file="${target_folder}/output.log"                
+                echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
-                    else
-                        args="-s ${target_folder} \
-                        -wa ${was} \
-                        -ws ${wss} \
-                        -policy ${policy} \
-                        -e false \
-                        ${common_args}"
-                    fi
-                    
-                    log_file="${target_folder}/output.log"                
-                    echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
-
-                    # mvn exec:java -Dexec.mainClass="${main_class}" \
-                    #             -Dexec.args="${args}" \
-                    #             -Dlog4j2.configurationFile=log4j-silent.xml
-                    mvn exec:java -Dexec.mainClass="${main_class}" \
-                                    -Dexec.args="${args}" \
-                                    -Dexec.redirectOutput=true >> "$log_file" 2>&1
-                    # done
+                # mvn exec:java -Dexec.mainClass="${main_class}" \
+                #             -Dexec.args="${args}" \
+                #             -Dlog4j2.configurationFile=log4j-silent.xml
+                mvn exec:java -Dexec.mainClass="${main_class}" \
+                                -Dexec.args="${args}" \
+                                -Dexec.redirectOutput=true >> "$log_file" 2>&1
                 # done
             done
         done

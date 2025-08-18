@@ -283,7 +283,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // when changing the (wa,ws)
         if (switchTriggered) {
-            logger.debug("windowCombo triggered swtich, finialize previous window only");
+            logger.debug("windowCombo triggered swtich, finialize previous window only, watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
             
             List<OUT> panesToAgg = new ArrayList<>();
 
@@ -301,19 +301,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     iter.remove();
                 }
             }
-            // globalPaneResults.entrySet().removeIf(entry -> {
-            //     long paneST = entry.getKey();
-            //     boolean inValidWin = (earliestWinLeftBoundary != -1 && paneST >= earliestWinLeftBoundary && paneST < t.getTimestamp());
-
-            //     if (inValidWin) {
-            //         List<OUT> paneResult = entry.getValue();
-            //         if (paneResult != null) {
-            //             panesToAgg.addAll(paneResult);
-            //         }
-            //         return true;
-            //     }
-            //     return false;
-            // });
 
             List<OUT> shortSlidingWinResult = aggregateWindow.mergeSlidingWin(panesToAgg, earliestWinLeftBoundary, t.getStimulus());
             result.addAll(shortSlidingWinResult);
@@ -330,7 +317,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
             logger.debug("(in switchTriggered) lastPaneStart: " + lastPaneStart + ", watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
             logger.debug("returned finalized early/short window result: " + result);
-            logger.warn("Triggered reconfiguration again at ts=" + t.getTimestamp());
+            logger.debug("Triggered reconfiguration again at ts=" + t.getTimestamp());
             return result;
         }
 

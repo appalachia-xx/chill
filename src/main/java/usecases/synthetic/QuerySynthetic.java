@@ -28,7 +28,10 @@ import component.source.Source;
 import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
-
+import usecases.linearroad.TupleCarStops;
+import usecases.linearroad.TupleInput;
+// import usecases.linearroad.TupleCarStops;
+// import usecases.linearroad.TupleInput;
 // import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
 import util.ThreadCPUMonitor;
@@ -84,6 +87,7 @@ public class QuerySynthetic {
         String inputFile = cmd.getOptionValue("i");
         boolean paneEnabled = Boolean.parseBoolean(cmd.getOptionValue("e", "false"));
         long experimentLength = Long.parseLong(cmd.getOptionValue("l"));
+        long interval = Long.parseLong(cmd.getOptionValue("p"));
         String outPath = cmd.getOptionValue("o", "");
         boolean writeOut = outPath.equals("") ? false : true;
         InjectorType type = InjectorType.valueOf(cmd.getOptionValue("t", String.valueOf(InjectorType.FIXEDRATE)));
@@ -96,6 +100,33 @@ public class QuerySynthetic {
         long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
         long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("latenessMs", "0"));
         double disorderProb = Double.parseDouble(cmd.getOptionValue("disorderProb", "0"));
+
+        List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        // long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
+        // long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
+
+        if (tsMills) {
+            waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
+            wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
+            // initialwa *= 1000;
+            // initialws *= 1000;
+        }
+
+        if (waList.isEmpty() || wsList.isEmpty()) {
+            throw new IllegalArgumentException("wa and ws lists cannot be empty!");
+        }
+
+        // initialize and generate all combinations of (wa, ws)
+        List<WindowParam> paramCombos = new ArrayList<>();
+        for (long wa: waList) {
+            for (long ws: wsList) {
+                paramCombos.add(new WindowParam(wa, ws));
+            }
+        }
+        // use the first combo for initial config
+        // WindowParam initialParam = new WindowParam(initialwa, initialws);
+        WindowParam initialParam = paramCombos.get(0);
 
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
@@ -113,6 +144,7 @@ public class QuerySynthetic {
             logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
         }
 
+        AtomicReference<Operator<SyntheticInput, SyntheticOutput>> aggRef = new AtomicReference<>();
         Operator<SyntheticInput, SyntheticOutput> agg = null;
 
         ChangeThreadLogger.init(reportFolder + "/changeThread.trace.csv");
@@ -120,33 +152,6 @@ public class QuerySynthetic {
         threadCPUMonitor.createStatistics();
 
         if (paneEnabled) {
-            List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
-            List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
-            long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
-            long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
-            // long interval = Long.parseLong(cmd.getOptionValue("p"));
-
-            if (tsMills) {
-                waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
-                wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
-                initialwa *= 1000;
-                initialws *= 1000;
-            }
-
-            if (waList.isEmpty() || wsList.isEmpty()) {
-                throw new IllegalArgumentException("wa and ws lists cannot be empty!");
-            }
-
-            // initialize and generate all combinations of (wa, ws)
-            List<WindowParam> paramCombos = new ArrayList<>();
-            for (long wa: waList) {
-                for (long ws: wsList) {
-                    paramCombos.add(new WindowParam(wa, ws));
-                }
-            }
-            // use the first combo for initial config
-            WindowParam initialParam = new WindowParam(initialwa, initialws);
-
             if (policy.equals("strict")) {
                 logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -155,6 +160,7 @@ public class QuerySynthetic {
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), maxWS, waList, wsList, outOfOrder));
                 logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
+                aggRef.set(agg);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
@@ -162,22 +168,26 @@ public class QuerySynthetic {
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
                 "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), outOfOrder));
                 logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+                aggRef.set(agg);
             } else if (policy.equals("preliminary")) {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new WoostAggregateWithPane<>(
                     "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter()));
                 logger.debug("using WoostAggregateWithPane with fixed wa/ws: " + initialParam.wa + "/" + initialParam.ws + " for policy " + policy);
+                aggRef.set(agg);
             } else {
                 throw new IllegalArgumentException("unknown policy: " + policy);
             }
         } else {
-            long wa = Long.parseLong(cmd.getOptionValue("wa"));
-            long ws = Long.parseLong(cmd.getOptionValue("ws"));
-            ChangeThreadLogger.log("QuerySynthetic-init", wa, ws);
+            // long wa = Long.parseLong(cmd.getOptionValue("wa"));
+            // long ws = Long.parseLong(cmd.getOptionValue("ws"));
+            logger.debug("WoostAggregate is initialized with SW");
+            ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
             
-            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, ws, wa, new WindowSyntheticCounter(), outOfOrder));
-            logger.debug("using WoostAggregate with fixed wa/ws: " + wa + "/" + ws);
+            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, initialParam.ws, initialParam.wa, new WindowSyntheticCounter(), outOfOrder));
+            logger.debug("using WoostAggregate with fixed wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+            aggRef.set(agg);
         }
 
         Sink<SyntheticOutput> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<SyntheticOutput>() {
@@ -189,12 +199,41 @@ public class QuerySynthetic {
 
         q.connect(s, agg).connect(agg, o1);
 
+        // reconfig thread to switch wa/ws periodically
+        Thread reconfigThread = new Thread(() -> {
+            int index = 1;
+
+            while (!Thread.currentThread().isInterrupted()) {
+                try {
+                    Thread.sleep(interval);
+                } catch (InterruptedException e) {
+                    break;
+                }
+
+                WindowParam param = paramCombos.get(index);
+                Operator<SyntheticInput, SyntheticOutput> op = aggRef.get();
+                if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+                    ((StrictWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+                    ((RestartWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                } else if (!paneEnabled && op instanceof WoostAggregate) {
+                    ((WoostAggregate<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
+                    logger.debug("nopolicy with SW: switch wa/ws to " + param.wa + "/" + param.ws);
+                }
+                index = (index + 1) % paramCombos.size(); 
+            }
+        });
+
         q.activate();
         threadCPUMonitor.startMonitoring();
+        reconfigThread.start();
 
         Util.sleep(experimentLength);
 
         ChangeThreadLogger.close();
+        reconfigThread.interrupt();
         threadCPUMonitor.stopMonitoring();
         q.deActivate();
     }
