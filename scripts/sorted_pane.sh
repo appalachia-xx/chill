@@ -27,7 +27,7 @@ fi
 # global settings
 duration=(360000) # ms  
 watermark_interval=(200) # ms
-interval=(180000 )
+interval=(180000)
 # nanoSleep_list=(0 2500 5000 6250 20000 500000) # rate=(max 400,000 200,000 160,000 50,000 2,000) # t/s
 nanoSleep_list=(0 25000 50000 100000 500000) # rate=(max 40,000 20,000 10,000 2,000) # t/s
 repetition_list=(1 2 3) 
@@ -108,12 +108,12 @@ run_exp() {
                 log_file="${target_folder}/output.log"                
                 echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
-                #             -Dexec.args="${args}" \
-                #             -Dlog4j2.configurationFile=log4j-silent.xml
                 mvn exec:java -Dexec.mainClass="${main_class}" \
-                                -Dexec.args="${args}" \
-                                -Dexec.redirectOutput=true >> "$log_file" 2>&1
+                            -Dexec.args="${args}" \
+                            -Dlog4j2.configurationFile=log4j-silent.xml
+                # mvn exec:java -Dexec.mainClass="${main_class}" \
+                #                 -Dexec.args="${args}" \
+                #                 -Dexec.redirectOutput=true >> "$log_file" 2>&1
                 # done
             done
         done
@@ -121,12 +121,12 @@ run_exp() {
 }
 
 # run first group in sec
-wa_list(1 4)
+wa_list=(1 4)
 ws_list=(120)
 run_exp wa_list[@] ws_list[@]
 
 # run second group
-wa_list(7)
+wa_list=(7)
 ws_list=(100 130)
 run_exp wa_list[@] ws_list[@]
 
