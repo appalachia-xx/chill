@@ -98,7 +98,7 @@ public class ThreadCPUMonitor {
 
             }
 
-            // Sleep for 1 second (adjust as needed)
+            // Sleep for 250ms (adjust as needed)
             try {
                 Thread.sleep(250);
             } catch (InterruptedException e) {

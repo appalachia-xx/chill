@@ -74,6 +74,10 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
     this.type = type;
   }
 
+  public String getKey() {
+    return String.valueOf(key);
+  }
+
   public void setKey(long key) {
     this.key = key;
   }
@@ -82,7 +86,7 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
     return value;
   }
 
-  public void setValue(int value) {
+  public void setValue(long value) {
     this.value = value;
   }
 
@@ -124,11 +128,6 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
     return result;
   }
 
-  @Override
-  public String toString() {
-    return type + "," + getTimestamp() + "," + key + "," + value;
-  }
-
   public long getTimestamp() {
     return this.timestamp;
   }
@@ -137,12 +136,13 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
     this.timestamp = timestamp;
   }
 
-  public String getKey() {
-    return String.valueOf(key);
-  }
-
   public long getStimulus() {
     return this.stimulus;
+  }
+
+  @Override
+  public String toString() {
+    return type + "," + getTimestamp() + "," + key + "," + value;
   }
 
   public boolean isWatermark() {
