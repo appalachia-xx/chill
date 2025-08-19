@@ -159,4 +159,10 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         return merged;
     }
 
+    @Override
+    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getAggregatedResult'");
+    }
+
 }

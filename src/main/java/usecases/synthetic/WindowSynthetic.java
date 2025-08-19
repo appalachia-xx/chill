@@ -152,4 +152,10 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
         }
         return merged;
     }
+
+    @Override
+    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
+        // TODO Auto-generated method stub
+        throw new UnsupportedOperationException("Unimplemented method 'getAggregatedResult'");
+    }
 }
