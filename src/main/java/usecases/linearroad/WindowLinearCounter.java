@@ -175,7 +175,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
     }
 
     public String toString() {
-        return "WindowSyntheticCounter [keyCounts=" + keyCounts + 
+        return "WindowLinearroadCounter [keyCounts=" + keyCounts + 
         ", currentWinLwftBoundary=" + currentWinLeftBoundary + 
         ", getLastAddedts=" + getLastAddedTs + 
         ", latestStimulus=" + latestStimulus + "]";

@@ -155,7 +155,7 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
         } else {
             // sorted/unchange ts
             ts = baseTS;
-            logger.debug("sorted/unchanged ts: " + ts);
+            // logger.debug("sorted/unchanged ts: " + ts);
         }
 
         int type = 0;

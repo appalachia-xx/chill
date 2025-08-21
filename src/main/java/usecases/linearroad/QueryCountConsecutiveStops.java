@@ -34,6 +34,7 @@ import util.ThreadCPUMonitor;
 
 import woost.WoostAggregate;
 import woost.WoostAggregateWithPane;
+import woost.WoostTimeWindow;
 import woost.RestartWoostAggregateWithPane;
 import woost.StrictWoostAggregateWithPane;
 
@@ -74,6 +75,7 @@ public class QueryCountConsecutiveStops {
         options.addOption("latenessMs", "allowedLatenessMs", true, "Allowed lateness (for watermark) in ms");
         options.addOption("tsMills", "tsMills", true, "Event time units");
         options.addOption("disorderProb", "disorderProb", true, "Probability of disordered tuple's ts");
+        options.addOption("agg", "aggregator", true, "aggregator: counter/heavy");
 
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
@@ -95,17 +97,18 @@ public class QueryCountConsecutiveStops {
         long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
         long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("latenessMs", "0"));
         double disorderProb = Double.parseDouble(cmd.getOptionValue("disorderProb", "0"));
+        String aggType = cmd.getOptionValue("agg", "counter").toLowerCase();
 
         List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
         List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
-        // long initialwa = Long.parseLong(cmd.getOptionValue("initialwa"));
-        // long initialws = Long.parseLong(cmd.getOptionValue("initialws"));
+        long initialwa = waList.get(0);
+        long initialws = wsList.get(0);
 
         if (tsMills) {
             waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
             wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
-            // initialwa *= 1000;
-            // initialws *= 1000;
+            initialwa *= 1000;
+            initialws *= 1000;
         }
 
         if (waList.isEmpty() || wsList.isEmpty()) {
@@ -141,40 +144,38 @@ public class QueryCountConsecutiveStops {
         if (paneEnabled) {
             if (policy.equals("strict")) {
                 logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
-                ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
+                ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialParam.wa, initialParam.ws);
 
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter(), maxWS, waList, wsList, outOfOrder));
-                logger.debug("using StrictWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder));
+                logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
-                ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
+                ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter(), outOfOrder));
-                logger.debug("using RestartWoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), outOfOrder));
+                logger.debug("using RestartWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("preliminary")) {
-                ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
+                ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new WoostAggregateWithPane<>(
-                    "agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter()));
-                logger.debug("using WoostAggregateWithPane, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " for policy " + policy);
+                    "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType)));
+                logger.debug("using WoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " for policy " + policy);
                 aggRef.set(agg);
             } else {
                 throw new IllegalArgumentException("unknown policy: " + policy);
             }
         } else {
-            // long wa = Long.parseLong(cmd.getOptionValue("wa"));
-            // long ws = Long.parseLong(cmd.getOptionValue("ws"));
             logger.debug("WoostAggregate is initialized with SW");
-            ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
+            ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialwa, initialws);
             
-            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, initialParam.ws, initialParam.wa, new WindowLinearCounter(), outOfOrder));
-            logger.debug("using WoostAggregate, initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
-            aggRef.set(agg);
+            agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, initialws, initialwa, makeWindow(aggType), outOfOrder));
+            logger.debug("using WoostAggregate with " + makeWindow(aggType) + ", initial wa/ws: " + initialwa + "/" + initialws);
+            // aggRef.set(agg);
         }
 
         Sink<TupleCarStops> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<TupleCarStops>() {
@@ -187,42 +188,55 @@ public class QueryCountConsecutiveStops {
         q.connect(s, agg).connect(agg, o1);
 
         // rconfig thread to switch wa/ws periodically
-        Thread reconfigThread = new Thread(() -> {
-            int index = 1;
-
-            while (!Thread.currentThread().isInterrupted()) {
-                try {
-                    Thread.sleep(interval);
-                } catch (InterruptedException e) {
-                    break;
+        Thread reconfigThread = null;
+        if (paneEnabled) {
+            reconfigThread = new Thread(() -> {
+                int index = 1;
+    
+                while (!Thread.currentThread().isInterrupted()) {
+                    try {
+                        Thread.sleep(interval);
+                    } catch (InterruptedException e) {
+                        break;
+                    }
+    
+                    WindowParam param = paramCombos.get(index);
+                    Operator<TupleInput, TupleCarStops> op = aggRef.get();
+                    if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
+                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                    } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
+                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                    } 
+                    // else if (!paneEnabled && op instanceof WoostAggregate) {
+                    //     ((WoostAggregate<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                    //     logger.debug("nopolicy with SW: switch wa/ws to " + param.wa + "/" + param.ws);
+                    // }
+                    index = (index + 1) % paramCombos.size(); 
                 }
-
-                WindowParam param = paramCombos.get(index);
-                Operator<TupleInput, TupleCarStops> op = aggRef.get();
-                if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                    ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                    ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                    logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
-                } else if (!paneEnabled && op instanceof WoostAggregate) {
-                    ((WoostAggregate<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                    logger.debug("nopolicy with SW: switch wa/ws to " + param.wa + "/" + param.ws);
-                }
-                index = (index + 1) % paramCombos.size(); 
-            }
-        });
+            });
+        }
 
         q.activate();
         threadCPUMonitor.startMonitoring();
-        reconfigThread.start();
+        if (reconfigThread != null) reconfigThread.start();
 
         Util.sleep(experimentLength);
 
         ChangeThreadLogger.close();
-        reconfigThread.interrupt();
+        if (reconfigThread != null) reconfigThread.interrupt();
         threadCPUMonitor.stopMonitoring();
         q.deActivate();
     }
 
+    private static WoostTimeWindow<TupleInput, TupleCarStops> makeWindow(String aggType) {
+        switch(aggType) {
+            case "heavy":
+                return new WindowCountStops(); // heavy aggregator
+            case "counter":
+            default:
+                return new WindowLinearCounter(); // default
+        }
+    }
 }

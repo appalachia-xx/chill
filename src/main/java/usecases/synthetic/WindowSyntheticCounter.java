@@ -79,18 +79,6 @@ public class WindowSyntheticCounter implements WoostTimeWindow<SyntheticInput, S
         getLastAddedTs = t.getTimestamp();
     }
 
-    // only for nopane
-    // public SyntheticOutput getAggregatedResult() {
-    //     long count = 0;
-    //     for (List<Long> timestamps: keyCounts.values()) {
-    //         count += timestamps.size();
-    //     }
-    //     if (count == 0) {
-    //         return null;
-    //     }
-    //     return new SyntheticOutput(currentWinLeftBoundary, Long.parseLong(key), (int) count, latestStimulus);
-    // }
-
     public SyntheticOutput getAggregatedResult() {
         return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
     }
@@ -109,15 +97,15 @@ public class WindowSyntheticCounter implements WoostTimeWindow<SyntheticInput, S
     }
 
     public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
-        Map<String, Integer> keyToCount = new HashMap<>();
+        Map<String, Long> keyToCount = new HashMap<>();
         for (SyntheticOutput pane: panes) {
             String key = pane.getKey();
-            int count = pane.getStops();
-            keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
+            long count = pane.getValue();
+            keyToCount.put(key, keyToCount.getOrDefault(key, 0L) + count);
         }
 
         List<SyntheticOutput> merged = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
+        for (Map.Entry<String, Long> entry: keyToCount.entrySet()) {
             merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
         }
         return merged;
@@ -125,14 +113,6 @@ public class WindowSyntheticCounter implements WoostTimeWindow<SyntheticInput, S
 
     public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
         List<SyntheticOutput> result = new ArrayList<>();
-        // for (Map.Entry<String, Integer> entry: keyCounts.entrySet()) {
-        //     result.add(new TupleCarStops(
-        //         paneStartTime,
-        //         Long.parseLong(entry.getKey()), 
-        //         entry.getValue(), 
-        //         stimulus));
-        // }
-        // return result;
         for (Map.Entry<String, List<Long>> entry: keyCounts.entrySet()) {
             String key = entry.getKey();
             List<Long> timestamps = entry.getValue();

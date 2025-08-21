@@ -7,19 +7,19 @@ import common.tuple.BaseRichTuple;
 
 public class SyntheticOutput extends BaseRichTuple {
 
-  private int value;
+  private long value;
   // private long latestStimulus;
 
-  public SyntheticOutput(long time, long key, int value, long stimulus) {
+  public SyntheticOutput(long time, long key, long value, long stimulus) {
     super(stimulus,time,String.valueOf(key));
     this.value = value;
   }
 
-  public int getStops() {
+  public long getValue() {
     return value;
   }
 
-  public void setStops(int value) {
+  public void setStops(long value) {
     this.value = value;
   }
 

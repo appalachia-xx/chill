@@ -76,29 +76,98 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         getLastAddedTs = t.getTimestamp();
     }
 
-    @Override
-    // public TupleCarStops getAggregatedResult() {
-    //     boolean stopped = false;
-    //     int stops = 0;
-    //     for (TupleInput t : tuples) {
-    //         if (!stopped && t.getSpeed() == 0) {
-    //             stops++;
-    //             stopped = true;
-    //         } else if (stopped && t.getSpeed() > 0) {
-    //             stopped = false;
-    //         }
-    //     }
-    //     return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
-    // }
-
     public TupleCarStops getAggregatedResult() {
-        int tupleCount = tuples.size();
-        logger.debug("tuples for aggregation: " + tuples);
-        return new TupleCarStops(currentWinLeftBoundary, key, tupleCount, latestStimulus);
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    @Override
+    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
+        boolean stopped = false;
+        int stops = 0;
+        for (TupleInput t : tuples) {
+            if (!stopped && t.getSpeed() == 0) {
+                stops++;
+                stopped = true;
+            } else if (stopped && t.getSpeed() > 0) {
+                stopped = false;
+            }
+        }
+        return new TupleCarStops(winStart, key, stops, latestStimulus);
+    }
+
+    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
+        class Counter {
+            int total;
+            boolean firstSeenKey;
+            boolean lastEndStopped;
+        }
+
+        Map<String, Counter> counterMap = new HashMap<>();
+        for (TupleCarStops pane: panes) {
+            String key = pane.getKey();
+            Counter count = counterMap.get(key);
+            if (count == null) {
+                count = new Counter();
+                counterMap.put(key, count);
+            } 
+
+            if (!count.firstSeenKey) {
+                // first see this key, only count the stops inside this pane and record this pane's endStopped
+                count.total = pane.getStops();
+                count.lastEndStopped = pane.isEndStopped();
+                count.firstSeenKey = true;
+            } else {
+                // other panes: count internal stops and add the boundary stops depends on the case
+                if (!count.lastEndStopped && pane.isStartStopped()) {
+                    count.total += 1; // >0 -> 0 happens in adjacent panes
+                }
+                count.total += pane.getStops();
+                count.lastEndStopped = pane.isEndStopped();
+            }
+        }
+
+        List<TupleCarStops> merged = new ArrayList<>(counterMap.size());
+        for (Map.Entry<String, Counter> entry: counterMap.entrySet()) {
+            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue().total, stimulus));
+        }
+        return merged;
     }
 
     public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
-        return null;
+        List<TupleCarStops> result = new ArrayList<>();
+        
+        boolean startStopped = false;
+        boolean endStopped = false;
+        int internalStops = 0;
+        int prev = -1;
+        boolean firstSeen = false;
+
+        for (TupleInput t: tuples) {
+            int curr = t.getSpeed();
+            if (!firstSeen) {
+                // first tuple
+                startStopped = (curr == 0);
+                prev = curr;
+                firstSeen = true;
+            } else {
+                // check if there are stops with >0 -> 0
+                if (prev > 0 && curr == 0) {
+                    internalStops++;
+                }
+                prev = curr;
+            }
+            // update the endStopped, the last tuple's state is the one that this pane has for the endStopped
+            endStopped = (curr == 0);
+        }
+        result.add(new TupleCarStops(
+            paneStartTime,
+            key,
+            internalStops,
+            stimulus,
+            startStopped,
+            endStopped
+        ));
+        return result;
     }
 
     @Override
@@ -142,27 +211,6 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
                 + key + ", instanceNumber=" + instanceNumber + ", parallelismDegree=" + parallelismDegree
                 + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";
-    }
-
-    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
-        Map<String, Integer> keyToCount = new HashMap<>();
-        for (TupleCarStops pane: panes) {
-            String key = pane.getKey();
-            int count = pane.getStops();
-            keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
-        }
-
-        List<TupleCarStops> merged = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue(), stimulus));
-        }
-        return merged;
-    }
-
-    @Override
-    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAggregatedResult'");
     }
 
 }

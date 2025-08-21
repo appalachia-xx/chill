@@ -353,7 +353,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         tuplesMetric.record(tuplesChange);
         windowsChangeMetric.record(windowsChange);
 
-        logger.debug("final returned result: " + result);
+        // logger.debug("final returned result: " + result);
         return result;
     }
 }

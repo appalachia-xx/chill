@@ -5,6 +5,7 @@ usecase=$1 # linearroad/synthetic
 sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
+agg=$5 # counter/heavy
 
 base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
 
@@ -27,12 +28,48 @@ fi
 # global settings
 duration=(15000) # ms  
 watermark_interval=(200) # ms
-interval=(5000)
+interval=(10000)
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
 
+wa_list=(3)
+ws_list=(13 30)
 
-run_exp() {
+build_common_args() {
+    local nanoSleep="$1"
+    local duration="$2"
+    local tsMills
+    local outOfOrder
+    local maxSkewMs
+    local latenessMs
+    local disorderProb
+
+    local common="-i ${input_file} -l ${duration} -t FIXEDRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval[0]}"
+
+    if [ "$sort" == "unsorted" ]; then
+        maxSkewMs=1500; 
+        latenessMs=0; 
+        disorderProb=0.3
+        if [ "$usecase" == "linearroad" ]; then 
+            tsMills=false; 
+        else 
+            tsMills=true; 
+        fi
+        common="${common} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -disorderProb ${disorderProb} -tsMills ${tsMills}"
+    else
+        if [ "$usecase" == "linearroad" ]; then 
+            tsMills=false; 
+        else 
+            tsMills=true; 
+        fi
+        common="${common} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -disorderProb 0 -tsMills ${tsMills}"
+    fi
+
+    echo "$common"
+}
+
+# pane: switch (wa,ws) within the duration
+run_exp_pane() {
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
@@ -43,37 +80,14 @@ run_exp() {
                     rate=$((1000000000/nanoSleep))
                 fi
 
-                common_args="-i ${input_file} \
-                -l ${duration} \
-                -t FIXEDRATE \
-                -n ${nanoSleep} \
-                -watermark ${watermark_interval} \
-                -p ${interval}"
+                local common_args
+                common_args=$(build_common_args "$nanoSleep" "$duration")
 
-                if [ "$sort" == "unsorted" ]; then
-                    maxSkewMs=1500
-                    latenessMs=0
-                    disorderProb=0.3
-                    if [ "$usecase" == "linearroad" ]; then
-                        tsMills=false
-                    else
-                        tsMills=true
-                    fi
-                    common_args="${common_args} -outOfOrder true -maxSkewMs ${maxSkewMs} -latenessMs ${latenessMs} -disorderProb ${disorderProb} -tsMills ${tsMills}"
-                else 
-                    # sorted
-                    if [ "$usecase" == "linearroad" ]; then
-                        tsMills=false
-                    else
-                        tsMills=true
-                    fi
-                    common_args="${common_args} -outOfOrder false -maxSkewMs 0 -latenessMs 0 -disorderProb 0 -tsMills ${tsMills}"
-                fi
-
+                local was wss
                 was=$(IFS=, ; echo "${wa_list[*]}")
                 wss=$(IFS=, ; echo "${ws_list[*]}")
-                id1="${duration}/${was}/${wss}/${rate}/${repetition}"
-                target_folder="${base_folder}/${id1}"
+                local id1="${duration}/${was}/${wss}/${rate}/${repetition}/${agg}"
+                local target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
                     echo "cleaning stats files"
@@ -82,48 +96,74 @@ run_exp() {
                 # Create folder with id in base folder
                 mkdir -p "$target_folder"
 
-                if [ "$mode" == "pane" ]; then
-                    if [ "$policy" == "nopolicy" ]; then
-                        echo "invalid: pane mode with nopolicy"
-                        exit 1
-                    fi
-
-                    args="-s ${target_folder} \
-                    -wa ${was} \
-                    -ws ${wss} \
-                    -policy ${policy} \
-                    -e true \
-                    ${common_args}"
-
-                else
-                    args="-s ${target_folder} \
-                    -wa ${was} \
-                    -ws ${wss} \
-                    -policy ${policy} \
-                    -e false \
-                    ${common_args}"
+                if [ "$mode" == "nopane" ]; then
+                    echo "invalid: pane mode with nolicy";
+                    exit 1
                 fi
-                
-                log_file="${target_folder}/output.log"                
+
+                local args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+                local log_file="${target_folder}/output.log"
+
                 echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
-                #             -Dexec.args="${args}" \
-                #             -Dlog4j2.configurationFile=log4j-silent.xml
                 mvn exec:java -Dexec.mainClass="${main_class}" \
-                                -Dexec.args="${args}" \
-                                -Dexec.redirectOutput=true >> "$log_file" 2>&1
-                # done
+                -Dexec.args="${args}" \
+                -Dexec.redirectOutput=true >> "$log_file" 2>&1
             done
         done
     done
 }
 
-wa_list=(3)
-ws_list=(13 30)
+# sw: no swich, every (wa,ws) runs for interval
+run_exp_sw() {
+    local per_run_len="${interval[0]}"
+
+    for nanoSleep in "${nanoSleep_list[@]}"; do
+        for repetition in "${repetition_list[@]}"; do
+            for wa in "${wa_list[@]}"; do
+                for ws in "${ws_list[@]}"; do
+                    if [ "$nanoSleep" -eq 0 ]; then
+                        rate="flowControl"
+                    else
+                        rate=$((1000000000/nanoSleep))
+                    fi
+
+                    local common_args
+                    common_args=$(build_common_args "$nanoSleep" "$per_run_len")
+
+                    local id1="${per_run_len}/${wa}/${ws}/${rate}/${repetition}/${agg}"
+                    local target_folder="${base_folder}/${id1}"
+
+                    if [ -d "$target_folder" ]; then
+                        echo "cleaning stats files"
+                        rm -rf "${target_folder:?}"/*
+                    fi
+                    # Create folder with id in base folder
+                    mkdir -p "$target_folder"
+
+                    local args="-s ${target_folder} -wa ${wa} -ws ${ws} -policy ${policy} -e false -agg ${agg} ${common_args}"
+                    local log_file="${target_folder}/output.log"       
+
+                    echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
+
+                    # mvn exec:java -Dexec.mainClass="${main_class}" \
+                    #             -Dexec.args="${args}" \
+                    #             -Dlog4j2.configurationFile=log4j-silent.xml
+                    mvn exec:java -Dexec.mainClass="${main_class}" \
+                                    -Dexec.args="${args}" \
+                                    -Dexec.redirectOutput=true >> "$log_file" 2>&1
+                done
+            done
+        done
+    done
+}
 
 # run first group
-run_exp wa_list[@] ws_list[@]
+if [ "$mode" == "pane" ]; then
+    run_exp_pane
+else
+    run_exp_sw
+fi
 
 # run second group
 # run_exp \

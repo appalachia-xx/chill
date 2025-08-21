@@ -28,8 +28,8 @@ fi
 duration=(360000) # ms  
 watermark_interval=(200) # ms
 interval=(180000)
-# nanoSleep_list=(0 2500 5000 6250 20000 500000) # rate=(max 400,000 200,000 160,000 50,000 2,000) # t/s
-nanoSleep_list=(0 25000 50000 100000 500000) # rate=(max 40,000 20,000 10,000 2,000) # t/s
+nanoSleep_list=(0 2500 6250 20000 500000) # rate=(max 400,000 160,000 50,000 2,000) # t/s
+# nanoSleep_list=(0 25000 50000 100000 500000) # rate=(max 40,000 20,000 10,000 2,000) # t/s
 repetition_list=(1 2 3) 
 
 

@@ -117,20 +117,6 @@ public class ThreadCPUMonitor {
 
     }
 
-    // public HashMap<String, Consumer<Object[]>> setStatReporter() {
-    //     logger.debug("CPU Monitor - Registering consumers");
-    //     HashMap<String, Consumer<Object[]>> consumers = new HashMap<>();
-    //     for (String threadName : threadsToMonitor) {
-    //         consumers.put("CPU-" + threadName,
-    //             x -> {
-    //                 long ts = (long) x[0];
-    //                 double value = ((Long) x[1]).doubleValue();
-    //                 LiebreContext.userMetrics().report("CPU-" + threadName, ts, value);
-    //             });
-    //     }
-    //     return consumers;
-    // }
-
     public void createStatistics() {
         logger.debug("CPU Monitor - Creating statistics");
         for (String threadName : threadsToMonitor) {

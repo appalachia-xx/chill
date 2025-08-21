@@ -1,6 +1,7 @@
 package usecases.synthetic;
 
 import java.io.Serializable;
+import java.security.Key;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -27,6 +28,7 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
     transient int parallelismDegree;
     long tuplesSize;
     long getLastAddedTs;
+    long squaresSum;
     // Latency related
     transient long latestStimulus;
 
@@ -35,6 +37,7 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
     public WindowSynthetic() {
         tuples = new LinkedList<>();
         tuplesSize = 0;
+        squaresSum = 0;
     }
 
     @Override
@@ -58,6 +61,7 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
             SyntheticInput t = tuples.poll();
             // 20 has been estimated using LinedListOverheadTest
             tuplesSize -= t.getSize();
+            squaresSum -=  Math.sqrt(Math.pow(t.getValue(), 2));
         }
         currentWinLeftBoundary = ts;
     }
@@ -70,29 +74,42 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
         getLastAddedTs = t.getTimestamp();
     }
 
-    @Override
-    // public TupleCarStops getAggregatedResult() {
-    //     boolean stopped = false;
-    //     int stops = 0;
-    //     for (TupleInput t : tuples) {
-    //         if (!stopped && t.getSpeed() == 0) {
-    //             stops++;
-    //             stopped = true;
-    //         } else if (stopped && t.getSpeed() > 0) {
-    //             stopped = false;
-    //         }
-    //     }
-    //     return new TupleCarStops(currentWinLeftBoundary, key, stops, latestStimulus);
-    // }
-
     public SyntheticOutput getAggregatedResult() {
-        int tupleCount = tuples.size();
-        // logger.debug("tuples for aggregation: " + tuples);
-        return new SyntheticOutput(currentWinLeftBoundary, Long.valueOf(key), tupleCount, latestStimulus);
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
+        for (SyntheticInput tuple: tuples) {
+            if (tuple.getTimestamp() < winStart) continue;
+            if (tuple.getTimestamp() >= winEnd) break;
+            squaresSum += Math.abs(tuple.getValue());
+            logger.debug("squaresSum: " + squaresSum + " for the tuple: " + tuple);
+        }
+        return new SyntheticOutput(winStart, key, squaresSum, latestStimulus);
     }
 
     public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
-        return null;
+        List<SyntheticOutput> result = new ArrayList<>();
+        for (SyntheticInput tuple:tuples) {
+            squaresSum += Math.abs(tuple.getValue());
+        }
+        result.add(new SyntheticOutput(paneStartTime, key, squaresSum, stimulus));
+        return result;
+    }
+
+    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
+        Map<String, Long> sumByKey = new HashMap<>();
+        for (SyntheticOutput pane: panes) {
+            String key = pane.getKey();
+            long value = pane.getValue();
+            sumByKey.put(key, sumByKey.getOrDefault(key, 0L) + value);
+        }
+
+        List<SyntheticOutput> merged = new ArrayList<>();
+        for (Map.Entry<String, Long> entry: sumByKey.entrySet()) {
+            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+        }
+        return merged;
     }
 
     @Override
@@ -136,26 +153,5 @@ public class WindowSynthetic implements WoostTimeWindow<SyntheticInput, Syntheti
                 + key + ", instanceNumber=" + instanceNumber + ", parallelismDegree=" + parallelismDegree
                 + ", tuplesSize=" + tuplesSize + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";
-    }
-
-    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
-        Map<String, Integer> keyToCount = new HashMap<>();
-        for (SyntheticOutput pane: panes) {
-            String key = pane.getKey();
-            int count = pane.getStops();
-            keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
-        }
-
-        List<SyntheticOutput> merged = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
-        }
-        return merged;
-    }
-
-    @Override
-    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'getAggregatedResult'");
     }
 }
