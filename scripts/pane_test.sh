@@ -32,9 +32,6 @@ interval=(10000)
 nanoSleep_list=(500000) # rate=(1000) # t/s
 repetition_list=(1)
 
-wa_list=(3)
-ws_list=(13 30)
-
 build_common_args() {
     local nanoSleep="$1"
     local duration="$2"
@@ -67,9 +64,24 @@ build_common_args() {
 
     echo "$common"
 }
+uniq_append() {
+  local -n arr=$1; local val=$2
+  for x in "${arr[@]}"; do [[ "$x" == "$val" ]] && return; done
+  arr+=("$val")
+}
 
 # pane: switch (wa,ws) within the duration
 run_exp_pane() {
+    local -a pairs=( "$@" )
+    local wa_list=() ws_list=()
+    for p in "${pairs[@]}"; do
+        IFS=',' read -r wa ws <<< "$p"
+        uniq_append wa_list "$wa"
+        uniq_append ws_list "$ws"
+    done
+    local was wss
+    was=$(IFS=, ; echo "${wa_list[*]}")
+    wss=$(IFS=, ; echo "${ws_list[*]}")
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
@@ -82,10 +94,6 @@ run_exp_pane() {
 
                 local common_args
                 common_args=$(build_common_args "$nanoSleep" "$duration")
-
-                local was wss
-                was=$(IFS=, ; echo "${wa_list[*]}")
-                wss=$(IFS=, ; echo "${ws_list[*]}")
                 local id1="${duration}/${was}/${wss}/${rate}/${repetition}/${agg}"
                 local target_folder="${base_folder}/${id1}"
 
@@ -116,60 +124,57 @@ run_exp_pane() {
 
 # sw: no swich, every (wa,ws) runs for interval
 run_exp_sw() {
+    local -a pairs=( "$@" )
     local per_run_len="${interval[0]}"
 
     for nanoSleep in "${nanoSleep_list[@]}"; do
         for repetition in "${repetition_list[@]}"; do
-            for wa in "${wa_list[@]}"; do
-                for ws in "${ws_list[@]}"; do
-                    if [ "$nanoSleep" -eq 0 ]; then
-                        rate="flowControl"
-                    else
-                        rate=$((1000000000/nanoSleep))
-                    fi
+            for p in "${pairs[@]}"; do
+                IFS=',' read -r wa ws <<< "$p"
+                if [ "$nanoSleep" -eq 0 ]; then
+                    rate="flowControl"
+                else
+                    rate=$((1000000000/nanoSleep))
+                fi
 
-                    local common_args
-                    common_args=$(build_common_args "$nanoSleep" "$per_run_len")
+                local common_args
+                common_args=$(build_common_args "$nanoSleep" "$per_run_len")
+                local id1="${per_run_len}/${wa}/${ws}/${rate}/${repetition}/${agg}"
+                local target_folder="${base_folder}/${id1}"
 
-                    local id1="${per_run_len}/${wa}/${ws}/${rate}/${repetition}/${agg}"
-                    local target_folder="${base_folder}/${id1}"
+                if [ -d "$target_folder" ]; then
+                    echo "cleaning stats files"
+                    rm -rf "${target_folder:?}"/*
+                fi
+                # Create folder with id in base folder
+                mkdir -p "$target_folder"
 
-                    if [ -d "$target_folder" ]; then
-                        echo "cleaning stats files"
-                        rm -rf "${target_folder:?}"/*
-                    fi
-                    # Create folder with id in base folder
-                    mkdir -p "$target_folder"
+                local args="-s ${target_folder} -wa ${wa} -ws ${ws} -policy ${policy} -e false -agg ${agg} ${common_args}"
+                local log_file="${target_folder}/output.log"       
 
-                    local args="-s ${target_folder} -wa ${wa} -ws ${ws} -policy ${policy} -e false -agg ${agg} ${common_args}"
-                    local log_file="${target_folder}/output.log"       
+                echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
-                    echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
-
-                    # mvn exec:java -Dexec.mainClass="${main_class}" \
-                    #             -Dexec.args="${args}" \
-                    #             -Dlog4j2.configurationFile=log4j-silent.xml
-                    mvn exec:java -Dexec.mainClass="${main_class}" \
-                                    -Dexec.args="${args}" \
-                                    -Dexec.redirectOutput=true >> "$log_file" 2>&1
-                done
+                # mvn exec:java -Dexec.mainClass="${main_class}" \
+                #             -Dexec.args="${args}" \
+                #             -Dlog4j2.configurationFile=log4j-silent.xml
+                mvn exec:java -Dexec.mainClass="${main_class}" \
+                                -Dexec.args="${args}" \
+                                -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            
             done
         done
     done
 }
 
+group1=("3,13" "3,15")
+group2=("3,30")
 # run first group
 if [ "$mode" == "pane" ]; then
-    run_exp_pane
+    run_exp_pane "${group1[@]}"
+    run_exp_pane "${group2[@]}"
 else
-    run_exp_sw
+    run_exp_sw "${group1[@]}"
+    run_exp_sw "${group2[@]}"
 fi
-
-# run second group
-# run_exp \
-#   "3,15" \
-#   "7,15" \
-
-# run third group
 
 echo "all experiments are done"
