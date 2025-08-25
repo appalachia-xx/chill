@@ -95,7 +95,7 @@ run_exp_pane() {
 
                 local common_args
                 common_args=$(build_common_args "$nanoSleep" "$duration")
-                local id1="${duration}/${was}/${wss}/${rate}/${repetition}/${agg}"
+                local id1="${duration}/${was}/${wss}/${agg}/${rate}/${repetition}"
                 local target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
@@ -143,7 +143,7 @@ run_exp_sw() {
 
                 local common_args
                 common_args=$(build_common_args "$nanoSleep" "$per_run_len")
-                local id1="${per_run_len}/${wa}/${ws}/${rate}/${repetition}/${agg}"
+                local id1="${per_run_len}/${wa}/${ws}/${agg}/${rate}/${repetition}"
                 local target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
@@ -170,14 +170,14 @@ run_exp_sw() {
     done
 }
 
-# group1=("1,120" "4,120")
+group1=("1,120" "4,120")
 group2=("7,100" "7,130")
 
 if [ "$mode" == "pane" ]; then
-    # run_exp_pane "${group1[@]}"
+    run_exp_pane "${group1[@]}"
     run_exp_pane "${group2[@]}"
 else
-    # run_exp_sw "${group1[@]}"
+    run_exp_sw "${group1[@]}"
     run_exp_sw "${group2[@]}"
 fi
 

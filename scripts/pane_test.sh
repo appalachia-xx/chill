@@ -94,7 +94,7 @@ run_exp_pane() {
 
                 local common_args
                 common_args=$(build_common_args "$nanoSleep" "$duration")
-                local id1="${duration}/${was}/${wss}/${rate}/${repetition}/${agg}"
+                local id1="${duration}/${was}/${wss}/${agg}/${rate}/${repetition}"
                 local target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
@@ -139,7 +139,7 @@ run_exp_sw() {
 
                 local common_args
                 common_args=$(build_common_args "$nanoSleep" "$per_run_len")
-                local id1="${per_run_len}/${wa}/${ws}/${rate}/${repetition}/${agg}"
+                local id1="${per_run_len}/${wa}/${ws}/${agg}/${rate}/${repetition}"
                 local target_folder="${base_folder}/${id1}"
 
                 if [ -d "$target_folder" ]; then
