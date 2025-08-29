@@ -196,36 +196,4 @@ public class PaneCalculator {
     public void logAvgMillsPerCall() {
         logger.debug("(PaneCalculator) AvgNanos: " + getAvgCallNanos() + ", callCount: " + getCallCount() + ", in totalNanos: " + totalNanos.get());
     }
-
-    // public static void main(String[] args) {
-    //     // Define valid WA and WS combinations (must satisfy wa <= ws)
-    //     long[] was = { 3, 7 };
-    //     long[] wss = { 13, 23 };
-
-    //     // Create PaneCalculator
-    //     PaneCalculator calc = new PaneCalculator(was, wss);
-
-    //     // Print all (WA, WS) combinations
-    //     System.out.println("WA/WS combinations:");
-    //     for (int i = 0; i < calc.getWaWsPairs().size(); i++) {
-    //         System.out.println("Index " + i + ": " + calc.getWaWsPairs().get(i));
-    //     }
-
-    //     // Try several ts values (must satisfy ts > ws)
-    //     long[] tss = { 83 };
-
-    //     for (long ts : tss) {
-    //         System.out.println("\nτ = " + ts);
-
-    //         // Restart semantics
-    //         for (int i = 0; i < calc.getWaWsPairs().size(); i++) {
-    //             LongPair bounds = calc.getPaneBoundariesRestart(i, ts);
-    //             System.out.println("Restart - Index " + i + ": " + bounds);
-    //         }
-
-    //         // Strict semantics
-    //         LongPair strictBounds = calc.getPaneBoundariesStrict(ts);
-    //         System.out.println("Strict: " + strictBounds);
-    //     }
-    // }
 }

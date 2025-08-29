@@ -26,10 +26,10 @@ else
 fi
 
 # global settings
-duration=(15000) # ms  
+duration=(30000) # ms  
 watermark_interval=(200) # ms
-interval=(10000)
-nanoSleep_list=(500000) # rate=(1000) # t/s
+interval=(15000)
+nanoSleep_list=(100000) # rate=(1000) # t/s
 repetition_list=(1)
 
 build_common_args() {
@@ -166,15 +166,15 @@ run_exp_sw() {
     done
 }
 
-group1=("3,13" "3,15")
-group2=("3,30")
+group1=("3,10" "3,13")
+# group2=("3,30")
 # run first group
 if [ "$mode" == "pane" ]; then
     run_exp_pane "${group1[@]}"
-    run_exp_pane "${group2[@]}"
+    # run_exp_pane "${group2[@]}"
 else
     run_exp_sw "${group1[@]}"
-    run_exp_sw "${group2[@]}"
+    # run_exp_sw "${group2[@]}"
 fi
 
 echo "all experiments are done"

@@ -156,7 +156,7 @@ public class QueryCountConsecutiveStops {
                 ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), outOfOrder));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), outOfOrder, tsMills));
                 logger.debug("using RestartWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("preliminary")) {
@@ -206,8 +206,8 @@ public class QueryCountConsecutiveStops {
                         ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
                         logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                     } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                        ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).requestSwitch(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": request switched wa/ws to " + param.wa + "/" + param.ws);
                     } 
                     // else if (!paneEnabled && op instanceof WoostAggregate) {
                     //     ((WoostAggregate<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);

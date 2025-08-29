@@ -9,7 +9,6 @@ import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.Queue;
 import java.util.TreeMap;
 import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
@@ -28,7 +27,6 @@ import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
 import util.PaneCalculator;
-import util.StrictPanePatternGenerator;
 // import util.StrictPanePatternGenerator;
 // import util.PaneSizeGenerator;
 import util.WatermarkTuple;
@@ -57,6 +55,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
+    private TimeMetric panelengthMetric;
+    private TimeMetric paneActiveMetric;
 
     private volatile long currentWS;
     private volatile long currentWA;
@@ -103,6 +103,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+        panelengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
+        paneActiveMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneActive", "average");
 
         logger.debug("maxWS = " + maxWS);
         ChangeThreadLogger.log("Strict-init", this.currentWA, this.currentWS);
@@ -137,6 +139,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
+        panelengthMetric.enable();
+        paneActiveMetric.enable();
     }
 
     @Override
@@ -151,6 +155,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
+        panelengthMetric.disable();
+        paneActiveMetric.disable();
     }
 
     // statistics updates
@@ -208,6 +214,10 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
+            if (lastPaneStart >= 0) {
+                long paneLength = paneStartTime - lastPaneStart;
+                panelengthMetric.record(paneLength);
+            }
             List<String> keysToRemove = new ArrayList<>();
             for (Map.Entry<String, WoostTimeWindow<IN, OUT>> entry: paneWindows.entrySet()) {
                 String key = entry.getKey();
@@ -247,8 +257,10 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         }
 
         if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
+            paneActiveMetric.record(paneWindows.size());
+
             long watermark = latestTimestamp;
-            // logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
+            logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
             if (watermarkEarliestLeftBoundary == -1) {
                 // watermarkEarliestLeftBoundary = slidingWinStart;

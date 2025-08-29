@@ -168,7 +168,7 @@ public class QuerySynthetic {
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
                 agg = q.addOperator(new RestartWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), outOfOrder));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), outOfOrder, tsMills));
                 logger.debug("using RestartWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("preliminary")) {
@@ -218,8 +218,8 @@ public class QuerySynthetic {
                         ((StrictWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
                         logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                     } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
-                        ((RestartWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
-                        logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
+                        ((RestartWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).requestSwitch(param.ws, param.wa);
+                        logger.debug("policy " + policy + ": request switched wa/ws to " + param.wa + "/" + param.ws);
                     } 
                     // else if (!paneEnabled && op instanceof WoostAggregate) {
                     //     ((WoostAggregate<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);

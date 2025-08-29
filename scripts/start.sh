@@ -8,8 +8,8 @@
 # ./scripts/sorted_pane_synthetic.sh synthetic sorted _ sw heavy
 ./scripts/sorted_pane_synthetic.sh synthetic sorted restart pane counter
 ./scripts/sorted_pane_synthetic.sh synthetic sorted restart pane heavy
-./scripts/sorted_pane_synthetic.sh synthetic sorted strict pane counter
-./scripts/sorted_pane_synthetic.sh synthetic sorted strict pane heavy
+# ./scripts/sorted_pane_synthetic.sh synthetic sorted strict pane counter
+# ./scripts/sorted_pane_synthetic.sh synthetic sorted strict pane heavy
 
 # ./scripts/sorted_pane_synthetic.sh synthetic unsorted restart pane counter
 # ./scripts/sorted_pane_synthetic.sh synthetic unsorted restart pane heavy
