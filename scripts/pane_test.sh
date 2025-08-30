@@ -26,9 +26,9 @@ else
 fi
 
 # global settings
-duration=(30000) # ms  
+duration=(20000) # ms  
 watermark_interval=(200) # ms
-interval=(15000)
+interval=(5000)
 nanoSleep_list=(100000) # rate=(1000) # t/s
 repetition_list=(1)
 
@@ -166,7 +166,7 @@ run_exp_sw() {
     done
 }
 
-group1=("3,10" "3,13")
+group1=("3,13" "3,30")
 # group2=("3,30")
 # run first group
 if [ "$mode" == "pane" ]; then

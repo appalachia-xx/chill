@@ -148,7 +148,7 @@ public class QueryCountConsecutiveStops {
 
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder, tsMills));
                 logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
@@ -203,7 +203,7 @@ public class QueryCountConsecutiveStops {
                     WindowParam param = paramCombos.get(index);
                     Operator<TupleInput, TupleCarStops> op = aggRef.get();
                     if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).setWindowParams(param.ws, param.wa);
+                        ((StrictWoostAggregateWithPane<TupleInput, TupleCarStops>) op).requestSwitch(param.ws, param.wa);
                         logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                     } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
                         ((RestartWoostAggregateWithPane<TupleInput, TupleCarStops>) op).requestSwitch(param.ws, param.wa);

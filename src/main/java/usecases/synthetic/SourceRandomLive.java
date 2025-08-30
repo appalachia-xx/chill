@@ -112,22 +112,24 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
                 break;
         }
         
-        // generate a watermark every 200 ms in wallclock time
-        if (lastEmittedWMWallClockTS == -1) {
-            lastEmittedWMWallClockTS = System.currentTimeMillis();
-        }
+        if (outOfOrder) {
+            // generate a watermark every 200 ms in wallclock time
+            if (lastEmittedWMWallClockTS == -1) {
+                lastEmittedWMWallClockTS = System.currentTimeMillis();
+            }
 
-        if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
-            long allowedLatenessUnits = tsMills ? allowedLatenessMs : (allowedLatenessMs / 1000L);
-            long watermarkTSCandidate = (maxBaseEventTime >= 0) ? (maxBaseEventTime - allowedLatenessUnits) : (tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L));
-            long watermarkTS = Math.max(lastWMTS, watermarkTSCandidate);
+            if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
+                long allowedLatenessUnits = tsMills ? allowedLatenessMs : (allowedLatenessMs / 1000L);
+                long watermarkTSCandidate = (maxBaseEventTime >= 0) ? (maxBaseEventTime - allowedLatenessUnits) : (tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L));
+                long watermarkTS = Math.max(lastWMTS, watermarkTSCandidate);
 
-            SyntheticInput watermark = SyntheticInput.newWatermark(watermarkTS);
-            lastWMTS = watermarkTS;
-            lastEmittedWMWallClockTS = System.currentTimeMillis();
-            // do not count watermark in injection rate
-            logger.debug("emitted watermark: " + watermark);
-            return watermark;
+                SyntheticInput watermark = SyntheticInput.newWatermark(watermarkTS);
+                lastWMTS = watermarkTS;
+                lastEmittedWMWallClockTS = System.currentTimeMillis();
+                // do not count watermark in injection rate
+                logger.debug("emitted watermark: " + watermark);
+                return watermark;
+            }
         }
 
         // build a normal live tuple

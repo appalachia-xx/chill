@@ -58,13 +58,6 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         this (path, type, nanoSleep, watermarkInterval, tsMills, false, 0L, 0L, 0);
 
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
-        // logger.debug("SourceRandomLive init -> injector: " + type +
-        // ", watermarkInterval: " + watermarkInterval + 
-        // ", injection rate: " + (nanoSleep > 0 ? (1000000000 / nanoSleep) + " t/s": "MAX SPEED") + 
-        // ", tsUnit: " + (tsMills ? "ms" : "sec") + 
-        // ", outOfOrder: " + outOfOrder +
-        // ", maxSkewMs: " + maxSkewMs + 
-        // ", allowedLatenessMs: " + allowedLatenessMs);
     }
     
     // unsorted constrcutor
@@ -160,21 +153,23 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 break;
         }
 
-        // generate a watermark every 200 ms in wallclock time
-        if (lastEmittedWMWallClockTS == -1) {
-            lastEmittedWMWallClockTS = System.currentTimeMillis();
-        }
+        if (outOfOrder) {
+            // generate a watermark every 200 ms in wallclock time
+            if (lastEmittedWMWallClockTS == -1) {
+                lastEmittedWMWallClockTS = System.currentTimeMillis();
+            }
 
-        if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
-            long allowedLatenessUnits = tsMills ? allowedLateness : (allowedLateness / 1000L);
-            long watermarkTSCandidate = (maxEventTime >= 0) ? (maxEventTime - allowedLatenessUnits) : (tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L));
-            long watermarkTS = Math.max(lastWMTS, watermarkTSCandidate);
+            if (System.currentTimeMillis() - lastEmittedWMWallClockTS >= watermarkInterval) {
+                long allowedLatenessUnits = tsMills ? allowedLateness : (allowedLateness / 1000L);
+                long watermarkTSCandidate = (maxEventTime >= 0) ? (maxEventTime - allowedLatenessUnits) : (tsMills ? System.currentTimeMillis() : (System.currentTimeMillis() / 1000L));
+                long watermarkTS = Math.max(lastWMTS, watermarkTSCandidate);
 
-            TupleInput watermark = TupleInput.newWatermark(watermarkTS);
-            lastWMTS = watermarkTS;
-            lastEmittedWMWallClockTS = System.currentTimeMillis();
-            logger.debug("source emitted watermark: " + watermark);
-            return watermark; // not counted in the injectionrate
+                TupleInput watermark = TupleInput.newWatermark(watermarkTS);
+                lastWMTS = watermarkTS;
+                lastEmittedWMWallClockTS = System.currentTimeMillis();
+                logger.debug("source emitted watermark: " + watermark);
+                return watermark; // not counted in the injectionrate
+            }
         }
 
         // disorder the normal tuple

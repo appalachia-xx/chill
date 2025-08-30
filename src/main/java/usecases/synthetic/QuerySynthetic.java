@@ -160,7 +160,7 @@ public class QuerySynthetic {
 
                 long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder, tsMills));
                 logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
@@ -215,7 +215,7 @@ public class QuerySynthetic {
                     WindowParam param = paramCombos.get(index);
                     Operator<SyntheticInput, SyntheticOutput> op = aggRef.get();
                     if (policy.equals("strict") && op instanceof StrictWoostAggregateWithPane) {
-                        ((StrictWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).setWindowParams(param.ws, param.wa);
+                        ((StrictWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).requestSwitch(param.ws, param.wa);
                         logger.debug("policy " + policy + ": switched wa/ws to " + param.wa + "/" + param.ws);
                     } else if (policy.equals("restart") && op instanceof RestartWoostAggregateWithPane) {
                         ((RestartWoostAggregateWithPane<SyntheticInput, SyntheticOutput>) op).requestSwitch(param.ws, param.wa);

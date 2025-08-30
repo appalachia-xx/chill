@@ -1,14 +1,11 @@
 package woost;
 
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.Map.Entry;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentSkipListMap;
 
@@ -24,7 +21,6 @@ import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
 import util.PaneCalculator;
-// import util.RestartPanePatternGenerator;
 import util.WatermarkTuple;
 
 @SuppressWarnings("unchecked")
@@ -200,8 +196,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         }
 
         if (!outOfOrder) {
-            // check timestamps are not decreasing
-            checkIncreasingTimestamps(t);
+            checkIncreasingTimestamps(t); // check timestamps are not decreasing
         }
 
         latestTimestamp = t.getTimestamp();
@@ -225,7 +220,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             logger.debug("start processing for the old wa/ws: " + currentWA + "/" + currentWS + " before switch to the new wa/ws: " + pendingWA + "/" + pendingWS);
             // merge the panes within [earliestWinLeftBoundary, switoverEventtime)
             switchApplied(t, switchoverEventtime, result);
-            logger.debug("(in early watermark loop) early/short window result: " + result);
+            slidingWinStart = getEarliestWinStartTS(lastPaneStart); //get the new slidingWinStart for new (wa,ws)
+            logger.debug("(in switch) slidingWinStart: " + slidingWinStart + ", short window result: " + result);
         }
 
         long paneStartTime = paneCalculator.getPaneStartRestart(currentWA, currentWS, latestTimestamp);
@@ -293,14 +289,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         }
 
         // watermark triggeres the sliding window to (merge the panes + return the results)
-        if (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) {
+        if (outOfOrder && (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
             paneActiveMetric.record(paneWindows.size());
             
             long watermark = latestTimestamp;
             logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
             if (watermarkEarliestLeftBoundary == -1) {
-                // watermarkEarliestLeftBoundary = slidingWinStart;
                 watermarkEarliestLeftBoundary = (firstEventWinStart != -1) ? firstEventWinStart : getEarliestWinStartTS(watermark);
                 // logger.debug("initialize the watermarkEaliestBoundary to " + watermarkEarliestLeftBoundary);
             }
@@ -320,7 +315,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     }
     
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
-                    // result = finalSlidingWinResult;
                     logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                     if (!finalSlidingWinResult.isEmpty()) {
                         result.addAll(finalSlidingWinResult);
@@ -336,8 +330,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     watermarkEarliestLeftBoundary += currentWA;
                 }
             }
-
-            // if there is no tuple after switchRequested, swtich cannot be triggered, but if watermark >= switchoverEventtime --> still switch
+            // permit switch (wa,ws) to apply on the watermark even if no new tuples
             if (switchRequested) {
                 if (switchoverEventtime < 0) {
                     long baseMaxObservedEventtime = (maxObservedEventtime >= 0) ? maxObservedEventtime : (this.latestTimestamp > 0 ? this.latestTimestamp : -1L);
@@ -351,8 +344,46 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
                 }
             }
-            logger.debug("returned result in watermark loop: " + result);
+            logger.debug("(unsorted) returned result: " + result);
             return result;
+        }
+
+        // sorted: no watermark
+        if (!outOfOrder && !(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
+            if (earliestWinLeftBoundary == -1) {
+                earliestWinLeftBoundary = slidingWinStart;
+            }
+
+            // time-based window to output the results
+            while (earliestWinLeftBoundary < slidingWinStart) {
+                paneActiveMetric.record(paneWindows.size());
+
+                List<OUT> panesInWin = new ArrayList<>();
+                for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
+                    long paneST = entry.getKey();
+                    if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + currentWS)) {
+                        List<OUT> paneResult = entry.getValue();
+                        if (paneResult != null) {
+                            panesInWin.addAll(paneResult);
+                        }
+                    }
+                }
+                List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
+                logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+
+                if (!finalSlidingWinResult.isEmpty()) {
+                    result.addAll(finalSlidingWinResult);
+                }
+
+                long cleanupThreshold = lastPaneStart - currentWS;
+                if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
+                    logger.debug("(sorted) deferring cleanupThreshold (" + cleanupThreshold + ") = lastPaneStart (" + lastPaneStart + ") - currentWS (" + currentWS + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                    pendingCleanupThreshold = cleanupThreshold;
+                }
+
+                earliestWinLeftBoundary += currentWA;
+            }
+            logger.debug("(sorted) returned result: " + result);
         }
 
         String k = keyExtractor.getKey(t);
@@ -415,9 +446,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         currentWS = pendingWS;
 
         earliestWinLeftBoundary = getEarliestWinStartTS(switchoverEventtime);
-        watermarkEarliestLeftBoundary = earliestWinLeftBoundary;
+        if (outOfOrder) {
+            watermarkEarliestLeftBoundary = earliestWinLeftBoundary;
+        }
         lastPaneStart = paneCalculator.getPaneStartRestart(currentWA, currentWS, switchoverEventtime);
-        logger.debug("switchoverEventtime: " + switchoverEventtime + ", lastPaneStart: " + lastPaneStart + ", watermarkEarliestLeftBoundary: " + watermarkEarliestLeftBoundary + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
+        logger.debug("switchoverEventtime: " + switchoverEventtime + ", lastPaneStart: " + lastPaneStart + ", earliestWinLwftBoundary: " + earliestWinLeftBoundary + " from tuple: " + t);
 
         // new (wa,ws) has taken effect
         long reconfigurationt2 = System.currentTimeMillis();
