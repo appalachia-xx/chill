@@ -363,6 +363,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // sorted: no watermark
         if (!outOfOrder && !(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
+            paneActiveMetric.record(paneWindows.size());
             if (earliestWinLeftBoundary == -1) {
                 earliestWinLeftBoundary = slidingWinStart;
             }

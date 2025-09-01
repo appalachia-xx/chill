@@ -350,6 +350,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // sorted: no watermark
         if (!outOfOrder && !(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
+            paneActiveMetric.record(paneWindows.size());
             if (earliestWinLeftBoundary == -1) {
                 earliestWinLeftBoundary = slidingWinStart;
             }
