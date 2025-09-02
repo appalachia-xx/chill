@@ -250,6 +250,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 if (pastPane.isEmpty()) {
                     keysToRemove.add(key);
                     windowsChange--;
+                    // logger.debug("(aggregated panes) windowsChange: " + windowsChange);
                 }
             }
 
@@ -357,7 +358,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
             // time-based window to output the results
             while (earliestWinLeftBoundary < slidingWinStart) {
-                paneActiveMetric.record(paneWindows.size());
+                // paneActiveMetric.record(paneWindows.size());
 
                 List<OUT> panesInWin = new ArrayList<>();
                 for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
@@ -400,6 +401,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             totalPaneWindows++;
             windowsTotalMetric.record(1);
         }
+        // logger.debug("(adding the tuple) windowsChange: " + windowsChange);
 
         memoryChange -= paneWindows.get(k).getSizeInBytes();
         paneWindows.get(k).add(t);
@@ -441,6 +443,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         }
 
         // switch (wa,ws) and align to the switchoverEventtime
+        windowsChange -= paneWindows.size(); // substract #old panes when switch happens
+        // logger.debug("(in switch) windowsChange: " + windowsChange + ", clear paneWindows.size: " + paneWindows.size());
         globalPaneResults.clear(); // clear old pane results for restart 
         paneWindows.clear(); // clear old panes for restart
         currentWA = pendingWA;

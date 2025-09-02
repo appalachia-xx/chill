@@ -26,9 +26,9 @@ else
 fi
 
 # global settings
-duration=(360000) # ms  
+duration=(720000) # ms  
 watermark_interval=(200) # ms
-interval=(180000)
+interval=(360000)
 # nanoSleep_list=(0 2500 6250 20000 500000) # rate=(max 400,000 160,000 50,000 2,000) # t/s synthetic
 nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1 2 3 4 5) 

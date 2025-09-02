@@ -370,7 +370,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
             // time-based window to output the results
             while (earliestWinLeftBoundary < slidingWinStart) {
-                paneActiveMetric.record(paneWindows.size());
+                // paneActiveMetric.record(paneWindows.size());
 
                 List<OUT> panesInWin = new ArrayList<>();
                 for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
