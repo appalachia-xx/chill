@@ -48,7 +48,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
     private TimeMetric paneLengthMetric;
-    private TimeMetric paneActiveMetric;
+    private Metric panesActiveMetric;
+    private Metric panesActivePerSecMetric;    
 
     private volatile long currentWS;
     private volatile long currentWA;
@@ -95,7 +96,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
         paneLengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
-        paneActiveMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneActive", "average");
+        panesActiveMetric = LiebreContext.userMetrics().newTotalCountMetric("paneActive", "count");
+        panesActivePerSecMetric = LiebreContext.userMetrics().newCountPerSecondMetric("panesActive", "rate");
         
         ChangeThreadLogger.log("Restart-init", this.currentWA, this.currentWS);
         logger.debug("initialized restartWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
@@ -142,7 +144,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryMetric.enable();
         maxEventTimeMetric.enable();
         paneLengthMetric.enable();
-        paneActiveMetric.enable();
+        panesActiveMetric.enable();
+        panesActivePerSecMetric.enable();
     }
 
     @Override
@@ -158,7 +161,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         memoryMetric.disable();
         maxEventTimeMetric.disable();
         paneLengthMetric.disable();
-        paneActiveMetric.disable();
+        panesActiveMetric.disable();
+        panesActivePerSecMetric.disable();
     }
 
     // statistics updates
@@ -228,6 +232,10 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
+            if (paneWindows.size() > 0) {
+                panesActiveMetric.record(paneWindows.size());
+                panesActivePerSecMetric.record(paneWindows.size());
+            }
             if (lastPaneStart >= 0) {
                 long paneLength = paneStartTime - lastPaneStart;
                 paneLengthMetric.record(paneLength);
@@ -291,8 +299,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // watermark triggeres the sliding window to (merge the panes + return the results)
         if (outOfOrder && (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
-            paneActiveMetric.record(paneWindows.size());
-            
             long watermark = latestTimestamp;
             logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
@@ -351,15 +357,12 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         // sorted: no watermark
         if (!outOfOrder && !(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
-            paneActiveMetric.record(paneWindows.size());
             if (earliestWinLeftBoundary == -1) {
                 earliestWinLeftBoundary = slidingWinStart;
             }
 
             // time-based window to output the results
             while (earliestWinLeftBoundary < slidingWinStart) {
-                // paneActiveMetric.record(paneWindows.size());
-
                 List<OUT> panesInWin = new ArrayList<>();
                 for (Map.Entry<Long, List<OUT>> entry : globalPaneResults.entrySet()) {
                     long paneST = entry.getKey();
@@ -462,6 +465,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         long reconfigurationTime = reconfigurationt2 - requestSwitchWallclock;
         ChangeThreadLogger.log("Restart-switchApplied, reconfigurationt2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime, pendingWA, pendingWS);
         logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
+
+        try{
+            panesActiveMetric.reset();
+            panesActivePerSecMetric.reset();
+        } catch (UnsupportedOperationException e) {
+
+        }
 
         switchAppliedWallclock = reconfigurationt2;
         convergenceTracking = true;

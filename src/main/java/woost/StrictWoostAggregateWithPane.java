@@ -48,7 +48,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
     private TimeMetric panelengthMetric;
-    private TimeMetric paneActiveMetric;
+    private Metric panesActiveMetric;
+    private Metric panesActivePerSecMetric;    
 
     private volatile long currentWS;
     private volatile long currentWA;
@@ -108,7 +109,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
         panelengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
-        paneActiveMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneActive", "average");
+        panesActiveMetric = LiebreContext.userMetrics().newTotalCountMetric("paneActive", "count");
+        panesActivePerSecMetric = LiebreContext.userMetrics().newCountPerSecondMetric("panesActive", "rate");
 
         logger.debug("maxWS = " + maxWS);
         ChangeThreadLogger.log("Strict-init", this.currentWA, this.currentWS);
@@ -156,7 +158,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         memoryMetric.enable();
         maxEventTimeMetric.enable();
         panelengthMetric.enable();
-        paneActiveMetric.enable();
+        panesActiveMetric.enable();
+        panesActivePerSecMetric.enable();
     }
 
     @Override
@@ -172,7 +175,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         memoryMetric.disable();
         maxEventTimeMetric.disable();
         panelengthMetric.disable();
-        paneActiveMetric.disable();
+        panesActiveMetric.disable();
+        panesActivePerSecMetric.disable();
     }
 
     // statistics updates
@@ -242,6 +246,10 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
+            if(paneWindows.size() > 0) {
+                panesActiveMetric.record(paneWindows.size());
+                panesActivePerSecMetric.record(paneWindows.size());
+            }
             if (lastPaneStart >= 0) {
                 long paneLength = paneStartTime - lastPaneStart;
                 panelengthMetric.record(paneLength);
@@ -303,8 +311,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // watermark triggeres the sliding window to (merge the panes + return the results)
         if (outOfOrder && (t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
-            paneActiveMetric.record(paneWindows.size());
-
             long watermark = latestTimestamp;
             logger.debug("(" + currentWA + "," + currentWS + ") received watermark: " + watermark + ", watermarkEarliestBoundary: " + watermarkEarliestLeftBoundary);
 
@@ -363,7 +369,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // sorted: no watermark
         if (!outOfOrder && !(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
-            paneActiveMetric.record(paneWindows.size());
             if (earliestWinLeftBoundary == -1) {
                 earliestWinLeftBoundary = slidingWinStart;
             }
@@ -472,6 +477,13 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         long reconfigurationTime = reconfigurationt2 - requestSwitchWallclock;
         ChangeThreadLogger.log("Restrict-switchApplied, reconfigurationt2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime, pendingWA, pendingWS);
         logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
+
+        try{
+            panesActiveMetric.reset();
+            panesActivePerSecMetric.reset();
+        } catch (UnsupportedOperationException e) {
+            
+        }
 
         switchAppliedWallclock = reconfigurationt2;
         convergenceTracking = true;

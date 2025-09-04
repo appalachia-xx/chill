@@ -3,9 +3,9 @@
 # bash -x ./scripts/sorted_pane.sh synthetic sorted restart pane
 # bash -x ./scripts/sorted_pane.sh synthetic sorted strict pane
 
-# synthetic
-./scripts/sorted_pane_synthetic.sh synthetic sorted _ sw counter
-./scripts/sorted_pane_synthetic.sh synthetic sorted _ sw heavy
+# synthetic - 2 hrs each
+# ./scripts/sorted_pane_synthetic.sh synthetic sorted _ sw counter
+# ./scripts/sorted_pane_synthetic.sh synthetic sorted _ sw heavy
 ./scripts/sorted_pane_synthetic.sh synthetic sorted restart pane counter
 ./scripts/sorted_pane_synthetic.sh synthetic sorted restart pane heavy
 ./scripts/sorted_pane_synthetic.sh synthetic sorted strict pane counter
@@ -16,7 +16,7 @@
 ./scripts/sorted_pane_synthetic.sh synthetic unsorted strict pane counter
 ./scripts/sorted_pane_synthetic.sh synthetic unsorted strict pane heavy
 
-# linear
+# linear - 1 hr each
 # ./scripts/sorted_pane_linearroad.sh linearroad sorted _ sw counter
 # ./scripts/sorted_pane_linearroad.sh linearroad sorted _ sw heavy
 # ./scripts/sorted_pane_linearroad.sh linearroad sorted restart pane counter
