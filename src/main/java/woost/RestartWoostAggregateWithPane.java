@@ -233,7 +233,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
             if (paneWindows.size() > 0) {
-                panesActiveMetric.record(paneWindows.size());
+                // panesActiveMetric.record(paneWindows.size());
                 panesActivePerSecMetric.record(paneWindows.size());
             }
             if (lastPaneStart >= 0) {
@@ -265,6 +265,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             for (String k: keysToRemove) {
                 paneWindows.remove(k);
             }
+
+            panesActiveMetric.record(paneAggregatedResult.size());
 
             if (!paneAggregatedResult.isEmpty()) {
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
@@ -324,7 +326,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
                     logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                     
-                    int panesLeaveWins = countPanesInRange(watermarkEarliestLeftBoundary);
+                    int panesLeaveWins = countPanesInRange(watermarkEarliestLeftBoundary - currentWA, watermarkEarliestLeftBoundary);
                     logger.debug("panesLeaveWins: " + panesLeaveWins);
                     if (panesLeaveWins > 0) {
                         panesActiveMetric.record(-panesLeaveWins);
@@ -383,7 +385,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
                 logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                 
-                int panesLeaveWins = countPanesInRange(earliestWinLeftBoundary);
+                int panesLeaveWins = countPanesInRange(earliestWinLeftBoundary - currentWA, earliestWinLeftBoundary);
                 logger.debug("panesLeaveWins: " + panesLeaveWins);
                 if (panesLeaveWins > 0) {
                     panesActiveMetric.record(-panesLeaveWins);
@@ -496,23 +498,23 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         switchoverEventtime = -1L;
     }
 
-    private int countPanesInRange(long endExclusive) {
+    private int countPanesInRange(long startInclusive, long endExclusive) {
         int count = 0;
-        // logger.debug("startInclusive: " + startInclusive + ", endExclusive: " + endExclusive);
-        // for (Map.Entry<Long, List<OUT>> e : globalPaneResults.subMap(startInclusive, true, endExclusive, false).entrySet()) {
-        //     List<OUT> list = e.getValue();
-        //     if (list != null) {
-        //         count += list.size(); // each OUT is a pane×key
-        //     }
-        // }
-        for(Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
-            if (entry.getKey() < endExclusive) {
-                List<OUT> list = entry.getValue();
-                if (list != null) {
-                    count += list.size();
-                }
+        logger.debug("startInclusive: " + startInclusive + ", endExclusive: " + endExclusive);
+        for (Map.Entry<Long, List<OUT>> e : globalPaneResults.subMap(startInclusive, true, endExclusive, false).entrySet()) {
+            List<OUT> list = e.getValue();
+            if (list != null) {
+                count += list.size(); // each OUT is a pane×key
             }
         }
+        // for(Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
+        //     if (entry.getKey() < endExclusive) {
+        //         List<OUT> list = entry.getValue();
+        //         if (list != null) {
+        //             count += list.size();
+        //         }
+        //     }
+        // }
         return count;
     }
 }
