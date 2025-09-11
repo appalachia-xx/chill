@@ -297,7 +297,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 // compare the pane's right bounday (paneStartTime) with the firsPaneStartAfterSwitch
                 if (firstPaneStartAfterSwitch != null) {
                     long convergenceSpan = paneStartTime - firstPaneStartAfterSwitch;
-                    if (convergenceSpan >= currentWS) {
+                    if (convergenceSpan > currentWS) {
                         long convergenceTime = System.currentTimeMillis() - switchAppliedWallclock;
                         ChangeThreadLogger.log("Restrict-converged, convergedTime: " + convergenceTime + ", firsPaneStartAfterSwitch: " + firstPaneStartAfterSwitch + ", paneEnd: " + paneStartTime, currentWA, currentWS);
                         logger.debug("converged -- convergedTime: " + convergenceTime  + ", firsPaneStartAfterSwitch: " + firstPaneStartAfterSwitch + ", paneEnd: " + paneStartTime);

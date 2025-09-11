@@ -166,7 +166,7 @@ run_exp_sw() {
     done
 }
 
-group1=("3,13" "3,15")
+group1=("3,13" "3,16")
 # group2=("3,30")
 # run first group
 if [ "$mode" == "pane" ]; then
