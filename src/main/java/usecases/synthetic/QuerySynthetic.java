@@ -28,8 +28,6 @@ import component.source.Source;
 import component.source.SourceFunction;
 import query.LiebreContext;
 import query.Query;
-import usecases.linearroad.TupleCarStops;
-import usecases.linearroad.TupleInput;
 
 // import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
@@ -127,14 +125,12 @@ public class QuerySynthetic {
             }
         }
         // use the first combo for initial config
-        // WindowParam initialParam = new WindowParam(initialwa, initialws);
         WindowParam initialParam = paramCombos.get(0);
 
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
         Query q = new Query();
-        // Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
         Source<SyntheticInput> s;
         boolean useLive = "live".equalsIgnoreCase(inputFile);
         if (useLive) {
@@ -158,10 +154,9 @@ public class QuerySynthetic {
                 logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QuerySynthetic-init", initialParam.wa, initialParam.ws);
 
-                long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder, tsMills));
-                logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), waList, wsList, outOfOrder, tsMills));
+                logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
@@ -187,7 +182,6 @@ public class QuerySynthetic {
             
             agg = q.addOperator(new WoostAggregate<>("agg", 0, 1, initialws, initialwa, makeWindow(aggType), outOfOrder));
             logger.debug("using WoostAggregate with " + makeWindow(aggType) + ", fixed wa/ws: " + initialwa + "/" + initialws);
-            // aggRef.set(agg);
         }
 
         Sink<SyntheticOutput> o1 = q.addSink(new SinkLogAndLatency("out", new SinkFunction<SyntheticOutput>() {

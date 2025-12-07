@@ -53,6 +53,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
     private volatile long currentWS;
     private volatile long currentWA;
+    private final long minWA;
     private final long maxWS;
     private volatile long pendingWS;
     private volatile long pendingWA;
@@ -87,14 +88,12 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
             long windowSize,
             long windowSlide,
             WoostTimeWindow<IN, OUT> aggregateWindow,
-            long maxWS,
             List<Long> waList,
             List<Long> wsList,
             boolean outOfOrder,
             boolean tsMills) {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
         this.aggregateWindow = aggregateWindow;
-        this.maxWS = maxWS;
         this.currentWS = super.WS;
         this.currentWA = super.WA;
         this.paneCalculator = new PaneCalculator(toLongArray(waList), toLongArray(wsList));
@@ -111,8 +110,10 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         panelengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
         panesActiveMetric = LiebreContext.userMetrics().newTotalCountMetric("paneActive", "count");
         panesActivePerSecMetric = LiebreContext.userMetrics().newCountPerSecondMetric("panesActive", "rate");
-
-        logger.debug("maxWS = " + maxWS);
+        
+        minWA = waList.stream().min(Long::compare).get();
+        maxWS = wsList.stream().max(Long::compare).get();
+        logger.debug("minWA = " + minWA + ", maxWS = " + maxWS);
         ChangeThreadLogger.log("Strict-init", this.currentWA, this.currentWS);
         logger.debug("initialized StrictWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
     }
@@ -208,7 +209,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     iterToRemove.remove();
                 }
             }   
-            logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
+            logger.debug("globalPaneResults after cleanup, firstKey: " + globalPaneResults.firstKey() + ", lastKey: " + globalPaneResults.lastKey());
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
@@ -221,7 +223,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         if (!(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
             if (latestTimestamp > maxObservedEventtime) {
                 maxObservedEventtime = latestTimestamp;
-                logger.debug("maxObservedEventtime: " + maxObservedEventtime);
+                // logger.debug("maxObservedEventtime: " + maxObservedEventtime);
             }
         }
         long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
@@ -229,15 +231,17 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         if (!(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
             if (firstEventWinStart == -1) {
                 firstEventWinStart = slidingWinStart; // get the slidingWinStart of the first event
-                logger.debug("firstEventTime: " + firstEventWinStart);
+                // logger.debug("firstEventTime: " + firstEventWinStart);
             }
         }
 
         // process old (wa,ws) first before switching to new (wa,ws) 
         if (!(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark()) && switchRequested && switchoverEventtime >= 0 && latestTimestamp >= switchoverEventtime) {
-            logger.debug("start processing for the old wa/ws: " + currentWA + "/" + currentWS + " before switch to the new wa/ws: " + pendingWA + "/" + pendingWS);
+            // logger.debug("start processing for the old wa/ws: " + currentWA + "/" + currentWS + " before switch to the new wa/ws: " + pendingWA + "/" + pendingWS);
             // merge the panes within [earliestWinLeftBoundary, switoverEventtime)
+            logger.debug("skip to process the old wa/ws: " + currentWA + "/" + currentWS + " before switching to the new wa/ws: " + pendingWA + "/" + pendingWS);
             switchApplied(t, switchoverEventtime, result);
+            
             slidingWinStart = getEarliestWinStartTS(lastPaneStart); //get the new slidingWinStart for new (wa,ws)
             logger.debug("(in switch) slidingWinStart: " + slidingWinStart + ", short window result: " + result);
         }
@@ -285,7 +289,8 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                 paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
             }
             
-            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "):");
             globalPaneResults.putAll(paneResultMap);
             // convergence check
             if (convergenceTracking) {
@@ -308,7 +313,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     }
                 }
             }
-            logger.debug("globalPaneResults: " + globalPaneResults);
+            // logger.debug("globalPaneResults: " + globalPaneResults);
             lastPaneStart = paneStartTime;
         }
 
@@ -337,11 +342,13 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     }
                     
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
-                    logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    // logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                     
-
-                    int panesLeaveWins = countPanesInRange(watermarkEarliestLeftBoundary - currentWA, watermarkEarliestLeftBoundary);
-                    logger.debug("panesLeaveWins: " + panesLeaveWins);
+                    Map<String, Object> discardedInfo = getDiscardedInfo(watermarkEarliestLeftBoundary + currentWS - maxWS + minWA);
+                    int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
+                    List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
+                    logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
                     if (panesLeaveWins > 0) {
                         panesActiveMetric.record(-panesLeaveWins);
                     }
@@ -351,9 +358,9 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     }
 
                     // only keep the #state of maxWS
-                    long cleanupThreshold = lastPaneStart - maxWS;
+                    long cleanupThreshold = lastPaneStart - maxWS + minWA;
                     if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
-                        logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd(" + (watermarkEarliestLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ")" + ", lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                        logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd(" + (watermarkEarliestLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ") + minWA (" + minWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
                         pendingCleanupThreshold = cleanupThreshold;
                     }
     
@@ -397,10 +404,13 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     }
                 }
                 List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
-                logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                // logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): ");
 
-                int panesLeaveWins = countPanesInRange(earliestWinLeftBoundary - currentWA, earliestWinLeftBoundary);
-                logger.debug("panesLeaveWins: " + panesLeaveWins);
+                Map<String, Object> discardedInfo = getDiscardedInfo(earliestWinLeftBoundary + currentWS - maxWS + minWA);
+                int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
+                List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
+                logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
                 if (panesLeaveWins > 0) {
                     panesActiveMetric.record(-panesLeaveWins);
                 }
@@ -409,15 +419,15 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     result.addAll(finalSlidingWinResult);
                 }
 
-                long cleanupThreshold = lastPaneStart - currentWS;
+                long cleanupThreshold = lastPaneStart - maxWS + minWA;
                 if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
-                    logger.debug("(sorted) deferring cleanupThreshold (" + cleanupThreshold + ") = lastPaneStart (" + lastPaneStart + ") - currentWS (" + currentWS + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                    logger.debug("(sorted) deferring cleanupThreshold (" + cleanupThreshold + ") = lastPaneStart (" + lastPaneStart + ") - maxWS (" + maxWS + ") + minWA (" + minWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
                     pendingCleanupThreshold = cleanupThreshold;
                 }
 
                 earliestWinLeftBoundary += currentWA;
             }
-            logger.debug("(sorted) returned result: " + result);
+            // logger.debug("(sorted) returned result: " + result);
         }
 
         String k = keyExtractor.getKey(t);
@@ -455,24 +465,24 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     }
 
     private void switchApplied(IN t, long switchoverEventtime, List<OUT> shortWinResult) {
-        List<OUT> panesToAgg = new ArrayList<>();
-        Iterator<Map.Entry<Long, List<OUT>>> it = globalPaneResults.entrySet().iterator();
-        while(it.hasNext()) {
-            Map.Entry<Long, List<OUT>> entry = it.next();
-            long paneST = entry.getKey();
-            if (earliestWinLeftBoundary != -1 && paneST >= earliestWinLeftBoundary && paneST < switchoverEventtime) {
-                logger.debug("collect the result in switchApplied for paneST: " + paneST + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
-                List<OUT> paneResult = entry.getValue();
-                if (paneResult != null) {
-                    panesToAgg.addAll(paneResult);
-                }
-                // it.remove();
-            }
-        }
-        List<OUT> shortWin = aggregateWindow.mergeSlidingWin(panesToAgg, earliestWinLeftBoundary, t.getStimulus());
-        if (!shortWin.isEmpty()) {
-            shortWinResult.addAll(shortWin);
-        }
+        // List<OUT> panesToAgg = new ArrayList<>();
+        // Iterator<Map.Entry<Long, List<OUT>>> it = globalPaneResults.entrySet().iterator();
+        // while(it.hasNext()) {
+        //     Map.Entry<Long, List<OUT>> entry = it.next();
+        //     long paneST = entry.getKey();
+        //     if (earliestWinLeftBoundary != -1 && paneST >= earliestWinLeftBoundary && paneST < switchoverEventtime) {
+        //         logger.debug("collect the result in switchApplied for paneST: " + paneST + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+        //         List<OUT> paneResult = entry.getValue();
+        //         if (paneResult != null) {
+        //             panesToAgg.addAll(paneResult);
+        //         }
+        //         // it.remove();
+        //     }
+        // }
+        // List<OUT> shortWin = aggregateWindow.mergeSlidingWin(panesToAgg, earliestWinLeftBoundary, t.getStimulus());
+        // if (!shortWin.isEmpty()) {
+        //     shortWinResult.addAll(shortWin);
+        // }
 
         // switch (wa,ws) and align to the switchoverEventtime
         // globalPaneResults.clear(); // clear old pane results for restart 
@@ -493,13 +503,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         ChangeThreadLogger.log("Restrict-switchApplied, reconfigurationt2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime, pendingWA, pendingWS);
         logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
 
-        // try{
-        //     panesActiveMetric.reset();
-        //     panesActivePerSecMetric.reset();
-        // } catch (UnsupportedOperationException e) {
-
-        // }
-
         switchAppliedWallclock = reconfigurationt2;
         convergenceTracking = true;
         firstPaneStartAfterSwitch = null;
@@ -510,23 +513,22 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         switchoverEventtime = -1L;
     }
 
-    private int countPanesInRange(long startInclusive, long endExclusive) {
-        int count = 0;
-        logger.debug("startInclusive: " + startInclusive + ", endExclusive: " + endExclusive);
-        for (Map.Entry<Long, List<OUT>> e : globalPaneResults.subMap(startInclusive, true, endExclusive, false).entrySet()) {
-            List<OUT> list = e.getValue();
-            if (list != null) {
-                count += list.size(); // each OUT is a pane×key
+    private Map<String, Object> getDiscardedInfo(long endExclusive) {
+        List<Long> discardedPaneSTs = new ArrayList<>();
+        int discardedPanesCount = 0;
+        logger.debug("endExclusive (discard the panes earlier than): " + endExclusive);
+        for (Map.Entry<Long, List<OUT>> e : globalPaneResults.headMap(endExclusive, false).entrySet()) {
+            Long discardedPaneST = e.getKey();
+            discardedPaneSTs.add(discardedPaneST);
+            List<OUT> discardedPaneResults = e.getValue();
+            if (discardedPaneResults != null) {
+                discardedPanesCount += discardedPaneResults.size(); // each OUT is a pane×key
             }
         }
-        // for(Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
-        //     if (entry.getKey() < endExclusive) {
-        //         List<OUT> list = entry.getValue();
-        //         if (list != null) {
-        //             count += list.size();
-        //         }
-        //     }
-        // }
-        return count;
+
+        Map<String, Object> discrdedInfo = new HashMap<>();
+        discrdedInfo.put("discardedPaneSTs", discardedPaneSTs);
+        discrdedInfo.put("discardedPanesCount", discardedPanesCount);
+        return discrdedInfo;
     }
 }

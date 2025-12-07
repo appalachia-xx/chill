@@ -17,8 +17,8 @@ if [ "$usecase" == "linearroad" ]; then
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
-    input_file="live"
+    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    # input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -26,9 +26,9 @@ else
 fi
 
 # global settings
-duration=(50000) # ms  
+duration=(100000) # ms  
 watermark_interval=(200) # ms
-interval=(25000)
+interval=(50000)
 nanoSleep_list=(100000) # rate=(1000) # t/s
 repetition_list=(1)
 
@@ -166,7 +166,7 @@ run_exp_sw() {
     done
 }
 
-group1=("3,13" "3,16")
+group1=("15,30" "11,30")
 # group2=("3,30")
 # run first group
 if [ "$mode" == "pane" ]; then

@@ -15,10 +15,6 @@ import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
 
-// enum InjectorType {
-//     FIXEDRATE, REALRATE;
-// }
-
 public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     public Logger logger = LogManager.getLogger();
 
