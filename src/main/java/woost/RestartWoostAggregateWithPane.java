@@ -328,9 +328,10 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     }
     
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
-                    logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    // logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                     
-                    Map<String, Object> discardedInfo = getDiscardedInfo(watermarkEarliestLeftBoundary, watermarkEarliestLeftBoundary + currentWA);
+                    Map<String, Object> discardedInfo = discardPanes(watermarkEarliestLeftBoundary, watermarkEarliestLeftBoundary + currentWA);
                     int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
                     List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
                     logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
@@ -392,7 +393,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                 logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): ");
                 
-                Map<String, Object> discardedInfo = getDiscardedInfo(earliestWinLeftBoundary, earliestWinLeftBoundary + currentWA);
+                Map<String, Object> discardedInfo = discardPanes(earliestWinLeftBoundary, earliestWinLeftBoundary + currentWA);
                 int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
                 List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
                 logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
@@ -507,7 +508,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         switchoverEventtime = -1L;
     }
 
-    private Map<String, Object> getDiscardedInfo(long startInclusive, long endExclusive) {
+    private Map<String, Object> discardPanes(long startInclusive, long endExclusive) {
         List<Long> discardedPaneSTs = new ArrayList<>();
         int discardedPanesCount = 0;
         logger.debug("startInclusive: " + startInclusive + ", endExclusive: " + endExclusive);
@@ -518,6 +519,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             if (discardedPaneResults != null) {
                 discardedPanesCount += discardedPaneResults.size(); // each OUT is a pane × key
             }
+            globalPaneResults.remove(discardedPaneST);
+            logger.debug("removed paneSTs: " + discardedPaneST);
         }
 
         Map<String, Object> discrdedInfo = new HashMap<>();
