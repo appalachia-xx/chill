@@ -123,7 +123,6 @@ public class QueryCountConsecutiveStops {
             }
         }
         // use the first combo for initial config
-        // WindowParam initialParam = new WindowParam(initialwa, initialws);
         WindowParam initialParam = paramCombos.get(0);
 
         // set metrics before any operators are added
@@ -146,10 +145,9 @@ public class QueryCountConsecutiveStops {
                 logger.debug("StrictPanePatternGenerator is initialized with " + policy + " policy");
                 ChangeThreadLogger.log("QueryCountConsecutiveStops-init", initialParam.wa, initialParam.ws);
 
-                long maxWS = wsList.stream().max(Long::compare).get();
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), maxWS, waList, wsList, outOfOrder, tsMills));
-                logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws + " with maxWS = " + maxWS);
+                "agg", 0, 1, initialParam.ws, initialParam.wa, makeWindow(aggType), waList, wsList, outOfOrder, tsMills));
+                logger.debug("using StrictWoostAggregateWithPane with " + makeWindow(aggType) + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
                 logger.debug("RestartWoostAggregateWithPane is initialized with " + policy + " policy");
