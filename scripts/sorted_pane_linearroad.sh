@@ -170,8 +170,8 @@ run_exp_sw() {
     done
 }
 
-group1=("1,120" "20,120")
-group2=("7,90" "7,150")
+group1=("7,90" "7,150")
+group2=("1,120" "20,120")
 
 if [ "$mode" == "pane" ]; then
     run_exp_pane "${group1[@]}"

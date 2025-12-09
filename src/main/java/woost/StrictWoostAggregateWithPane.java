@@ -47,7 +47,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private Metric tuplesMetric;
     private Metric memoryMetric;
     private Metric maxEventTimeMetric;
-    private TimeMetric panelengthMetric;
+    private TimeMetric paneLengthMetric;
     private Metric panesActiveMetric;
     private Metric panesActivePerSecMetric;    
 
@@ -65,7 +65,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private volatile boolean convergenceTracking = false; // track the convergence of the switch
     private Long firstPaneStartAfterSwitch = -1L; // the first pane start after the switch
     private long switchAppliedWallclock = -1L; // the time when the actual switch applies
-
 
     private final PaneCalculator paneCalculator;
     private final boolean outOfOrder;
@@ -107,7 +106,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count");
         memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
         maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
-        panelengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
+        paneLengthMetric = LiebreContext.userMetrics().newAverageTimeMetric("paneLength", "average");
         panesActiveMetric = LiebreContext.userMetrics().newTotalCountMetric("paneActive", "count");
         panesActivePerSecMetric = LiebreContext.userMetrics().newCountPerSecondMetric("panesActive", "rate");
         
@@ -158,7 +157,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric.enable();
         memoryMetric.enable();
         maxEventTimeMetric.enable();
-        panelengthMetric.enable();
+        paneLengthMetric.enable();
         panesActiveMetric.enable();
         panesActivePerSecMetric.enable();
     }
@@ -175,7 +174,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         tuplesMetric.disable();
         memoryMetric.disable();
         maxEventTimeMetric.disable();
-        panelengthMetric.disable();
+        paneLengthMetric.disable();
         panesActiveMetric.disable();
         panesActivePerSecMetric.disable();
     }
@@ -231,7 +230,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         if (!(t instanceof WatermarkTuple && ((WatermarkTuple) t).isWatermark())) {
             if (firstEventWinStart == -1) {
                 firstEventWinStart = slidingWinStart; // get the slidingWinStart of the first event
-                // logger.debug("firstEventTime: " + firstEventWinStart);
+                logger.debug("firstEventWinStart: " + firstEventWinStart);
             }
         }
 
@@ -250,13 +249,13 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
-            if(paneWindows.size() > 0) {
+            if (paneWindows.size() > 0) {
                 // panesActiveMetric.record(paneWindows.size());
                 panesActivePerSecMetric.record(paneWindows.size());
             }
             if (lastPaneStart >= 0) {
                 long paneLength = paneStartTime - lastPaneStart;
-                panelengthMetric.record(paneLength);
+                paneLengthMetric.record(paneLength);
             }
             List<String> keysToRemove = new ArrayList<>();
             for (Map.Entry<String, WoostTimeWindow<IN, OUT>> entry: paneWindows.entrySet()) {
@@ -360,7 +359,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
                     // only keep the #state of maxWS
                     long cleanupThreshold = lastPaneStart - maxWS + minWA;
                     if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
-                        logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd(" + (watermarkEarliestLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ") + minWA (" + minWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                        logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd (" + (watermarkEarliestLeftBoundary + currentWS) + ") - maxWS (" + maxWS + ") + minWA (" + minWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
                         pendingCleanupThreshold = cleanupThreshold;
                     }
     
@@ -381,7 +380,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
 
                 }
             }
-            logger.debug("returned result in watermark loop: " + result);
+            logger.debug("(unsorted) returned result: " + result);
             return result;
         }
 
@@ -431,7 +430,6 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         }
 
         String k = keyExtractor.getKey(t);
-        // logger.debug("extracted key: " + k);
         if (!paneWindows.containsKey(k)) {
             WoostTimeWindow<IN, OUT> newPane = aggregateWindow.woostFactory();
             newPane.setKey(k);
@@ -476,7 +474,7 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
         //         if (paneResult != null) {
         //             panesToAgg.addAll(paneResult);
         //         }
-        //         // it.remove();
+        //         it.remove();
         //     }
         // }
         // List<OUT> shortWin = aggregateWindow.mergeSlidingWin(panesToAgg, earliestWinLeftBoundary, t.getStimulus());
@@ -516,13 +514,13 @@ public class StrictWoostAggregateWithPane<IN extends RichTuple, OUT extends Rich
     private Map<String, Object> discardPanes(long endExclusive) {
         List<Long> discardedPaneSTs = new ArrayList<>();
         int discardedPanesCount = 0;
-        logger.debug("endExclusive (discard the panes earlier than): " + endExclusive);
+        logger.debug("endExclusive (discard panes earlier than): " + endExclusive);
         for (Map.Entry<Long, List<OUT>> e : globalPaneResults.headMap(endExclusive, false).entrySet()) {
             Long discardedPaneST = e.getKey();
             discardedPaneSTs.add(discardedPaneST);
             List<OUT> discardedPaneResults = e.getValue();
             if (discardedPaneResults != null) {
-                discardedPanesCount += discardedPaneResults.size(); // each OUT is a pane×key
+                discardedPanesCount += discardedPaneResults.size(); // each OUT is a pane × key
             }
             globalPaneResults.remove(discardedPaneST);
             logger.debug("removed paneSTs: " + discardedPaneST);

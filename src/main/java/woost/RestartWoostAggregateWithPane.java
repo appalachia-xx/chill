@@ -195,7 +195,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 }
             }   
             // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
-            logger.debug("globalPaneResutls after cleanup, firstkey: " + globalPaneResults.firstKey() + ", lastKey: " + globalPaneResults.lastKey());
+            logger.debug("globalPaneResults after cleanup, firstKey: " + globalPaneResults.firstKey() + ", lastKey: " + globalPaneResults.lastKey());
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
         }
@@ -276,7 +276,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             }
             
             // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
-            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): ");
+            logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "):");
             globalPaneResults.putAll(paneResultMap);
             // convergence check
             if (convergenceTracking) {
@@ -310,7 +310,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
             if (watermarkEarliestLeftBoundary == -1) {
                 watermarkEarliestLeftBoundary = (firstEventWinStart != -1) ? firstEventWinStart : getEarliestWinStartTS(watermark);
-                // logger.debug("initialize the watermarkEaliestBoundary to " + watermarkEarliestLeftBoundary);
+                // logger.debug("initialize the watermarkEarliestBoundary to " + watermarkEarliestLeftBoundary);
             }
 
             if (lastPaneStart != -1) {
@@ -331,7 +331,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     // logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                     logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                     
-                    Map<String, Object> discardedInfo = discardPanes(watermarkEarliestLeftBoundary, watermarkEarliestLeftBoundary + currentWA);
+                    Map<String, Object> discardedInfo = discardPanes(watermarkEarliestLeftBoundary + currentWA);
                     int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
                     List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
                     logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
@@ -393,7 +393,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
                 logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): ");
                 
-                Map<String, Object> discardedInfo = discardPanes(earliestWinLeftBoundary, earliestWinLeftBoundary + currentWA);
+                Map<String, Object> discardedInfo = discardPanes(earliestWinLeftBoundary + currentWA);
                 int panesLeaveWins = (int) discardedInfo.get("discardedPanesCount");
                 List<Long> discardedPaneSTs = (List<Long>) discardedInfo.get("discardedPaneSTs");
                 logger.debug("panesLeaveWins: " + panesLeaveWins + ", discardedPaneSTs: " + discardedPaneSTs);
@@ -470,11 +470,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         //     shortWinResult.addAll(shortWin);
         // }
 
-        // switch (wa,ws) and align to the switchoverEventtime
-        windowsChange -= paneWindows.size(); // substract #old panes when switch happens
-        // logger.debug("(in switch) windowsChange: " + windowsChange + ", clear paneWindows.size: " + paneWindows.size());
-        globalPaneResults.clear(); // clear old pane results for restart 
-        paneWindows.clear(); // clear old panes for restart
+        // // switch (wa,ws) and align to the switchoverEventtime
+        // windowsChange -= paneWindows.size(); // substract #old panes when switch happens
+        // // // logger.debug("(in switch) windowsChange: " + windowsChange + ", clear paneWindows.size: " + paneWindows.size());
+        // // globalPaneResults.clear(); // clear old pane results for restart 
+        // // paneWindows.clear(); // clear old panes for restart
         currentWA = pendingWA;
         currentWS = pendingWS;
 
@@ -491,12 +491,10 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         ChangeThreadLogger.log("Restart-switchApplied, reconfigurationt2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime, pendingWA, pendingWS);
         logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
 
-        try{
-            panesActiveMetric.reset();
-            panesActivePerSecMetric.reset();
-        } catch (UnsupportedOperationException e) {
-
-        }
+        // try{
+        //     panesActiveMetric.reset();
+        //     panesActivePerSecMetric.reset();
+        // } catch (UnsupportedOperationException e) {}
 
         switchAppliedWallclock = reconfigurationt2;
         convergenceTracking = true;
@@ -508,11 +506,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         switchoverEventtime = -1L;
     }
 
-    private Map<String, Object> discardPanes(long startInclusive, long endExclusive) {
+    private Map<String, Object> discardPanes(long endExclusive) {
         List<Long> discardedPaneSTs = new ArrayList<>();
         int discardedPanesCount = 0;
-        logger.debug("startInclusive: " + startInclusive + ", endExclusive: " + endExclusive);
-        for (Map.Entry<Long, List<OUT>> e : globalPaneResults.subMap(startInclusive, true, endExclusive, false).entrySet()) {
+        logger.debug("endExclusive (discard panes earlier than): " + endExclusive);
+        for (Map.Entry<Long, List<OUT>> e : globalPaneResults.headMap(endExclusive, false).entrySet()) {
             Long discardedPaneST = e.getKey();
             discardedPaneSTs.add(discardedPaneST);
             List<OUT> discardedPaneResults = e.getValue();
