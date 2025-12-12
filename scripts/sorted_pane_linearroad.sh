@@ -7,7 +7,7 @@ policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
 
-base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
+base_folder="./data/output/${usecase}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
     if [ "$sort" == "sorted" ]; then

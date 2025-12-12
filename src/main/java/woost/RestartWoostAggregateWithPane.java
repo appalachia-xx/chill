@@ -281,7 +281,8 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             // convergence check
             if (convergenceTracking) {
                 if (firstPaneStartAfterSwitch == null && !globalPaneResults.isEmpty()) {
-                    firstPaneStartAfterSwitch = globalPaneResults.firstKey();
+                    // firstPaneStartAfterSwitch = globalPaneResults.firstKey();
+                    firstPaneStartAfterSwitch = paneStartTime;
                     ChangeThreadLogger.log("Restart-convergeStart, firsPaneStartAfterSwitch: " + firstPaneStartAfterSwitch, currentWA, currentWS);
                     logger.debug("converge starts -- firsPaneStartAfterSwitch: " + firstPaneStartAfterSwitch);
                 }

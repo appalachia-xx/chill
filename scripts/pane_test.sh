@@ -7,7 +7,7 @@ policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
 
-base_folder="/home/jingyu/chill/data/output/${usecase}/${sort}/${policy}/${mode}"
+base_folder="./data/output_test/${usecase}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
     if [ "$sort" == "sorted" ]; then
@@ -17,8 +17,8 @@ if [ "$usecase" == "linearroad" ]; then
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
-    # input_file="live"
+    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
+    input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -26,9 +26,9 @@ else
 fi
 
 # global settings
-duration=(21000) # ms  
+duration=(60000) # ms  
 watermark_interval=(200) # ms
-interval=(10000)
+interval=(30000)
 nanoSleep_list=(100000) # rate=(1000) # t/s
 # nanoSleep_list=(0) # flow control
 repetition_list=(1)
@@ -168,7 +168,7 @@ run_exp_sw() {
 }
 
 # group1=("7,90" "7,150")
-group2=("1,120" "20,120")
+group2=("3,13" "5,13")
 # run first group
 if [ "$mode" == "pane" ]; then
     # run_exp_pane "${group1[@]}"

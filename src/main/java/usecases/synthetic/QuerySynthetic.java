@@ -124,6 +124,14 @@ public class QuerySynthetic {
                 paramCombos.add(new WindowParam(wa, ws));
             }
         }
+        // log all supported (wa,ws) combinations
+        String supportedWindowParams = paramCombos.stream().map(p -> {
+            long supportedWA = tsMills ? p.wa / 1000 : p.wa;
+            long supportedWS = tsMills ? p.ws / 1000 : p.ws;
+            return "(" + supportedWA + "," + supportedWS + ")";
+        }).collect(Collectors.joining(" "));
+        logger.debug(paramCombos.size() + " (wa,ws) combinations: " + supportedWindowParams);
+
         // use the first combo for initial config
         WindowParam initialParam = paramCombos.get(0);
 
@@ -230,6 +238,7 @@ public class QuerySynthetic {
 
         Util.sleep(experimentLength);
 
+        ChangeThreadLogger.log("QuerySynthetic-supportedWindowParams, " + paramCombos.size() + " (wa,ws) combinations: " + supportedWindowParams, initialwa, initialws);
         ChangeThreadLogger.close();
         if (reconfigThread != null) reconfigThread.interrupt();
         threadCPUMonitor.stopMonitoring();
