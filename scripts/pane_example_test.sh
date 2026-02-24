@@ -26,11 +26,11 @@ else
 fi
 
 # global settings
-duration=(20000) # ms  
+duration=(281000) # ms  
 watermark_interval=(200) # ms
-interval=(20000)
-nanoSleep_list=(100000) # rate=(1000) # t/s
-# nanoSleep_list=(0) # flow control
+interval=(280000)
+# nanoSleep_list=(100000) # rate=(1000) # t/s
+nanoSleep_list=(0) # flow control
 repetition_list=(1)
 
 build_common_args() {
@@ -124,17 +124,17 @@ run_exp_pane() {
 }
 
 group1=("18,100" "3,100")
-group2=("18,100" "18,145" "3,100" "3,145")
-group3=("18,100" "18,145" "10,100" "10,145" "3,100" "3,145")
-group4=("18,100" "18,125" "18,145" "10,100" "10,125" "10,145" "3,100" "3,125" "3,145")
-group5=("18,100" "18,125" "18,145" "13,100" "13,125" "13,145" "8,100" "8,125" "8,145" "3,100" "3,125" "3,145")
+# group2=("18,100" "18,145" "3,100" "3,145")
+# group3=("18,100" "18,145" "10,100" "10,145" "3,100" "3,145")
+# group4=("18,100" "18,125" "18,145" "10,100" "10,125" "10,145" "3,100" "3,125" "3,145")
+# group5=("18,100" "18,125" "18,145" "13,100" "13,125" "13,145" "8,100" "8,125" "8,145" "3,100" "3,125" "3,145")
 # run first group
 if [ "$mode" == "pane" ]; then
     run_exp_pane "${group1[@]}"
-    run_exp_pane "${group2[@]}"
-    run_exp_pane "${group3[@]}"
-    run_exp_pane "${group4[@]}"
-    run_exp_pane "${group5[@]}"
+    # run_exp_pane "${group2[@]}"
+    # run_exp_pane "${group3[@]}"
+    # run_exp_pane "${group4[@]}"
+    # run_exp_pane "${group5[@]}"
 else
     echo "wrong mode"
 fi

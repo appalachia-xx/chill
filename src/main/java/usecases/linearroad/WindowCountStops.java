@@ -2,17 +2,13 @@ package usecases.linearroad;
 
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Queue;
 import java.util.Map;
-import java.util.HashMap;
 
-import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
-import woost.WoostAggregate;
 import woost.WoostTimeWindow;
 
 import org.apache.logging.log4j.LogManager;
@@ -76,63 +72,6 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
         getLastAddedTs = t.getTimestamp();
     }
 
-    public TupleCarStops getAggregatedResult() {
-        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
-    }
-
-    @Override
-    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
-        boolean stopped = false;
-        int stops = 0;
-        for (TupleInput t : tuples) {
-            if (!stopped && t.getSpeed() == 0) {
-                stops++;
-                stopped = true;
-            } else if (stopped && t.getSpeed() > 0) {
-                stopped = false;
-            }
-        }
-        return new TupleCarStops(winStart, key, stops, latestStimulus);
-    }
-
-    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
-        class Counter {
-            int total;
-            boolean firstSeenKey;
-            boolean lastEndStopped;
-        }
-
-        Map<String, Counter> counterMap = new HashMap<>();
-        for (TupleCarStops pane: panes) {
-            String key = pane.getKey();
-            Counter count = counterMap.get(key);
-            if (count == null) {
-                count = new Counter();
-                counterMap.put(key, count);
-            } 
-
-            if (!count.firstSeenKey) {
-                // first see this key, only count the stops inside this pane and record this pane's endStopped
-                count.total = pane.getStops();
-                count.lastEndStopped = pane.isEndStopped();
-                count.firstSeenKey = true;
-            } else {
-                // other panes: count internal stops and add the boundary stops depends on the case
-                if (!count.lastEndStopped && pane.isStartStopped()) {
-                    count.total += 1; // >0 -> 0 happens in adjacent panes
-                }
-                count.total += pane.getStops();
-                count.lastEndStopped = pane.isEndStopped();
-            }
-        }
-
-        List<TupleCarStops> merged = new ArrayList<>(counterMap.size());
-        for (Map.Entry<String, Counter> entry: counterMap.entrySet()) {
-            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue().total, stimulus));
-        }
-        return merged;
-    }
-
     public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
         List<TupleCarStops> result = new ArrayList<>();
         
@@ -159,15 +98,66 @@ public class WindowCountStops implements WoostTimeWindow<TupleInput, TupleCarSto
             // update the endStopped, the last tuple's state is the one that this pane has for the endStopped
             endStopped = (curr == 0);
         }
-        result.add(new TupleCarStops(
-            paneStartTime,
-            key,
-            internalStops,
-            stimulus,
-            startStopped,
-            endStopped
-        ));
+        result.add(new TupleCarStops(paneStartTime, key, internalStops,
+            stimulus, startStopped, endStopped));
         return result;
+    }
+
+    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
+        class Counter {
+            int total;
+            boolean firstSeenKey;
+            boolean lastEndStopped;
+        }
+
+        Map<String, Counter> counterMap = new HashMap<>();
+        for (TupleCarStops pane: panes) {
+            String key = pane.getKey();
+            Counter count = counterMap.get(key);
+            if (count == null) {
+                count = new Counter();
+                counterMap.put(key, count);
+            } 
+
+            if (!count.firstSeenKey) {
+                // first see this key, only count the stops inside this pane and record this pane's endStopped
+                count.total = pane.getStops() + (pane.isStartStopped() ? 1 : 0);
+                count.lastEndStopped = pane.isEndStopped();
+                count.firstSeenKey = true;
+            } else {
+                // other panes: count internal stops and add the boundary stops depends on the case
+                if (!count.lastEndStopped && pane.isStartStopped()) {
+                    count.total += 1; // >0 -> 0 happens in adjacent panes
+                }
+                count.total += pane.getStops();
+                count.lastEndStopped = pane.isEndStopped();
+            }
+        }
+
+        List<TupleCarStops> merged = new ArrayList<>(counterMap.size());
+        for (Map.Entry<String, Counter> entry: counterMap.entrySet()) {
+            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue().total, stimulus));
+        }
+        return merged;
+    }
+
+    public TupleCarStops getAggregatedResult() {
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    @Override
+    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
+        boolean stopped = false;
+        int stops = 0;
+        for (TupleInput t : tuples) {
+            if (!stopped && t.getSpeed() == 0) {
+                stops++;
+                stopped = true;
+            } else if (stopped && t.getSpeed() > 0) {
+                stopped = false;
+            }
+        }
+        return new TupleCarStops(winStart, key, stops, latestStimulus);
     }
 
     @Override

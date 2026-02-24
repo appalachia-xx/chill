@@ -130,7 +130,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     public List<OUT> processTupleIn1(IN t) {
         throughputMetric.record(1);
 
-        logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
         // Prepare statistics vars
         memoryChange = 0;
         tuplesChange = 0;
@@ -188,7 +188,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 logger.debug("watermark " + watermark + " triggered window [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                 watermarkEarliestLeftBoundary += currentWA;
             }
-            logger.debug("(unsorted) returned result: " + result);
+            // logger.debug("(unsorted) returned result: " + result);
             return result;
         }
 
@@ -226,7 +226,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                 logger.debug("(sorted) tuple-triggered window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): ");
                 earliestWinLeftBoundary += currentWA;
             }
-            logger.debug("(sorted) returned result: " + result);
+            // logger.debug("(sorted) returned result: " + result);
         }
 
         String k = keyExtractor.getKey(t);

@@ -1,26 +1,20 @@
-package usecases.linearroad;
+package usecases.synthetic;
 
 import java.io.Serializable;
 import java.util.ArrayList;
-import java.util.Collections;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedList;
 import java.util.List;
-import java.util.Queue;
 import java.util.Map;
-import java.util.HashMap;
 
-import component.operator.in1.aggregate.BaseTimeWindowAddSlide;
 import component.operator.in1.aggregate.TimeWindowAddSlide;
-import usecases.synthetic.SyntheticOutput;
-import woost.WoostAggregate;
 import woost.WoostTimeWindow;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
-public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCarStops>, Serializable {
+public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput, SyntheticOutput>, Serializable {
     public Logger logger = LogManager.getLogger();
 
     Map<String, List<Long>> keyCounts = new HashMap<>(); // save all ts for each key
@@ -32,12 +26,12 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
     long tupleSize = 0;
 
-    public TimeWindowAddSlide<TupleInput, TupleCarStops> factory() {
-        return new WindowLinearCounter();
+    public TimeWindowAddSlide<SyntheticInput, SyntheticOutput> factory() {
+        return new WindowSyntheticCounterSW();
     }
     
     public WoostTimeWindow woostFactory() {
-        return new WindowLinearCounter();
+        return new WindowSyntheticCounterSW();
     }
 
     public boolean isEmpty() {
@@ -47,6 +41,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
     public void slideTo (long ts) {
         currentWinLeftBoundary = ts;
+        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
         for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, List<Long>> entry = it.next();
             List<Long> timestamps = entry.getValue();
@@ -64,7 +59,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
         // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
-    public void add (TupleInput t) {
+    public void add (SyntheticInput t) {
         String k = t.getKey();
         // keyCounts.put(k, keyCounts.getOrDefault(k, 0) + 1);
         List<Long> list = keyCounts.get(k);
@@ -77,23 +72,11 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
         getLastAddedTs = t.getTimestamp();
     }
 
-    // only for nopane        
-    // public TupleCarStops getAggregatedResult() {
-    //     long count = 0;
-    //     for (List<Long> timestamps: keyCounts.values()) {
-    //         count += timestamps.size();
-    //     }
-    //     if (count == 0) {
-    //         return null;
-    //     }
-    //     return new TupleCarStops(currentWinLeftBoundary, key, (int) count, latestStimulus);
-    // }
-
-    public TupleCarStops getAggregatedResult() {
+    public SyntheticOutput getAggregatedResult() {
         return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
     }
 
-    public TupleCarStops getAggregatedResult(long winStart, long winEnd) {
+    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
         List<Long> timestamps = keyCounts.get(key);
         if (timestamps == null || timestamps.isEmpty()) {
             return null;
@@ -103,26 +86,11 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
         if (count == 0) return null;
 
-        return new TupleCarStops(winStart, key, (int) count, latestStimulus);
+        return new SyntheticOutput(winStart, Long.parseLong(key), (int) count, latestStimulus);
     }
 
-    public List<TupleCarStops> mergeSlidingWin(List<TupleCarStops> panes, long winStart, long stimulus) {
-        Map<String, Integer> keyToCount = new HashMap<>();
-        for (TupleCarStops pane: panes) {
-            String key = pane.getKey();
-            int count = pane.getStops();
-            keyToCount.put(key, keyToCount.getOrDefault(key, 0) + count);
-        }
-
-        List<TupleCarStops> merged = new ArrayList<>();
-        for (Map.Entry<String, Integer> entry: keyToCount.entrySet()) {
-            merged.add(new TupleCarStops(winStart, entry.getKey(), entry.getValue(), stimulus));
-        }
-        return merged;
-    }
-
-    public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
-        List<TupleCarStops> result = new ArrayList<>();
+    public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        List<SyntheticOutput> result = new ArrayList<>();
         for (Map.Entry<String, List<Long>> entry: keyCounts.entrySet()) {
             String key = entry.getKey();
             List<Long> timestamps = entry.getValue();
@@ -130,9 +98,9 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
             // count how many timestamps fall into [paneStartTime, paneStartTime + WS)
             long count = timestamps.stream().filter(ts -> ts >= paneStartTime).count();
             if (count > 0) {
-                result.add(new TupleCarStops(
+                result.add(new SyntheticOutput(
                     paneStartTime,
-                    key,
+                    Long.parseLong(key),
                     (int) count,
                     stimulus));
             }
@@ -140,9 +108,21 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
         return result;
     }
 
-    // public Map<String, Integer> getKeyCounts() {
-    //     return keyCounts;
-    // }
+    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
+        Map<String, Long> keyToCount = new HashMap<>();
+        for (SyntheticOutput pane: panes) {
+            String key = pane.getKey();
+            long count = pane.getValue();
+            keyToCount.put(key, keyToCount.getOrDefault(key, 0L) + count);
+        }
+
+        List<SyntheticOutput> merged = new ArrayList<>();
+        for (Map.Entry<String, Long> entry: keyToCount.entrySet()) {
+            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+        }
+        return merged;
+    }
+
     public Map<String, List<Long>> getKeyCounts() {
         return keyCounts;
     }
@@ -155,9 +135,6 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
 
     public void setParallelismDegree(int d) {}
 
-    // public int getNumberOfTuples() {
-    //     return keyCounts.values().stream().mapToInt(Integer::intValue).sum();
-    // }
     public int getNumberOfTuples() {
         return keyCounts.values().stream().mapToInt(List::size).sum();
     }
@@ -175,7 +152,7 @@ public class WindowLinearCounter implements WoostTimeWindow<TupleInput, TupleCar
     }
 
     public String toString() {
-        return "WindowLinearroadCounter [keyCounts=" + keyCounts + 
+        return "WindowSyntheticCounterSW [keyCounts=" + keyCounts + 
         ", currentWinLwftBoundary=" + currentWinLeftBoundary + 
         ", getLastAddedts=" + getLastAddedTs + 
         ", latestStimulus=" + latestStimulus + "]";
