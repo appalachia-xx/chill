@@ -213,7 +213,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 }
             }   
             // logger.debug("globalPaneResults after cleanup: " + globalPaneResults);
-            logger.debug("globalPaneResults after cleanup, firstKey: " + globalPaneResults.firstKey() + ", lastKey: " + globalPaneResults.lastKey());
+            Map.Entry<Long, List<OUT>> first = globalPaneResults.firstEntry();
+            Map.Entry<Long, List<OUT>> last = globalPaneResults.lastEntry();
+            if (first == null || last == null) {
+                logger.debug("globalPaneResults after cleanup is empty!");
+            } else {
+                logger.debug("globalPaneResults after cleanup, firstKey: " + first.getKey() + ", lastKey: " + last.getKey());
+            }
             lastCleanupThreshold = pendingCleanupThreshold;
             pendingCleanupThreshold = null; // clear flag
 

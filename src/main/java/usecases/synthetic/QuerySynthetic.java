@@ -24,7 +24,6 @@ import component.source.Source;
 import query.LiebreContext;
 import query.Query;
 
-// import util.StrictPanePatternGenerator;
 import util.ChangeThreadLogger;
 import util.ThreadCPUMonitor;
 
