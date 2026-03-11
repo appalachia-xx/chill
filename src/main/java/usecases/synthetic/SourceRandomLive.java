@@ -127,7 +127,7 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
                 lastWMTS = watermarkTS;
                 lastEmittedWMWallClockTS = System.currentTimeMillis();
                 // do not count watermark in injection rate
-                logger.debug("emitted watermark: " + watermark);
+                // logger.debug("emitted watermark: " + watermark);
                 return watermark;
             }
         }

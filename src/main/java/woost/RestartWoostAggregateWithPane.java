@@ -137,7 +137,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             this.switchoverEventtime = -1L; // haven't seen the tuple yet -> wait for the first tuple/watermark before proceeding
         }
 
-        ChangeThreadLogger.log("Restart-switchRequested, t1: " + this.requestSwitchWallclock, wa, ws);
+        ChangeThreadLogger.log("Restart-switchRequested, t1: " + this.requestSwitchWallclock + ", switchoverEventtime: " + switchoverEventtime, wa, ws);
         logger.debug("switch requested: target wa/ws: " + wa + "/" + ws + ", t1: " + requestSwitchWallclock + ", switchoverEventtime: " + switchoverEventtime);
     }
 
@@ -204,7 +204,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         if (pendingCleanupThreshold != null && pendingCleanupThreshold > lastCleanupThreshold) {
             long t0 = System.nanoTime();
 
-            logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
+            // logger.debug("executing deferred pendingCleanupThreshold: " + pendingCleanupThreshold);
             Iterator<Map.Entry<Long, List<OUT>>> iterToRemove = globalPaneResults.entrySet().iterator();
             while (iterToRemove.hasNext()) {
                 Map.Entry<Long, List<OUT>> entry = iterToRemove.next();
@@ -380,7 +380,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                     } 
     
                     // only keep the #state of currentWS
-                    long cleanupThreshold = lastPaneStart - currentWS + currentWA;
+                    long cleanupThreshold = (watermarkEarliestLeftBoundary + currentWS) - currentWS + currentWA;
                     if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
                         logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd (" + (watermarkEarliestLeftBoundary + currentWS) + ") - currentWS (" + currentWS + ") + currentWA (" + currentWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
                         pendingCleanupThreshold = cleanupThreshold;
@@ -403,7 +403,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
                 }
             }
-            logger.debug("(unsorted) returned result: " + result);
+            // logger.debug("(unsorted) returned result: " + result);
             return result;
         }
 
@@ -465,6 +465,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 long cleanupThreshold = lastPaneStart - currentWS + currentWA;
                 if (cleanupThreshold >= 0 && cleanupThreshold > lastCleanupThreshold) {
                     logger.debug("(sorted) deferring cleanupThreshold (" + cleanupThreshold + ") = lastPaneStart (" + lastPaneStart + ") - currentWS (" + currentWS + ") + currentWA (" + currentWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
+                    logger.debug("deferring cleanupThreshold (" + cleanupThreshold + ") = lastOutputWinEnd (" + (watermarkEarliestLeftBoundary + currentWS) + ") - currentWS (" + currentWS + ") + currentWA (" + currentWA + "), lastCleanupThreshold (" + lastCleanupThreshold + ")");
                     pendingCleanupThreshold = cleanupThreshold;
                 }
 
@@ -504,7 +505,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         windowsChangeMetric.record(windowsChange);
 
         // logger.debug("final returned result: " + result);
-        logTime();
+        // logTime();
         return result;
     }
 
@@ -547,7 +548,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         long reconfigurationt2 = System.currentTimeMillis();
         long reconfigurationTime = reconfigurationt2 - requestSwitchWallclock;
         ChangeThreadLogger.log("Restart-switchApplied, reconfigurationt2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime, pendingWA, pendingWS);
-        logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
+        logger.debug("switch applied with wa/ws: " + currentWA + "/" + currentWS + ", reconfiguration2: " + reconfigurationt2 + ", reconfiguration time: " + reconfigurationTime + ", switchoverEventtime: " + switchoverEventtime + ", from tuple: " + t);
 
         // try{
         //     panesActiveMetric.reset();
@@ -597,11 +598,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         long cleanupAvg = (pendingCleaupCount == 0) ? 0 : (pendingCleaupNS / pendingCleaupCount);
         long paneIterAvg = (paneIterCount == 0) ? 0 : (paneIterNS / paneIterCount);
 
-        logger.debug("[time consuming (us)] discardAvg: " + discardAvg / 1000 + 
-                    ", collectAvg; " + collectAvg / 1000 + 
-                    ", mergeAvg: " + mergeAvg / 1000 + 
-                    ", cleanupAvg: " + cleanupAvg / 1000 + 
-                    ", paneIterAvg: " + paneIterAvg / 1000);
+        // logger.debug("[time consuming (us)] discardAvg: " + discardAvg / 1000 + 
+        //             ", collectAvg; " + collectAvg / 1000 + 
+        //             ", mergeAvg: " + mergeAvg / 1000 + 
+        //             ", cleanupAvg: " + cleanupAvg / 1000 + 
+        //             ", paneIterAvg: " + paneIterAvg / 1000);
         // reset
         discardNS = collectNS = mergeNS = pendingCleaupNS = paneIterNS = 0;
         discardCount = collectCount = mergeCount = pendingCleaupCount = paneIterCount = 0;

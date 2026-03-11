@@ -26,11 +26,11 @@ else
 fi
 
 # global settings
-duration=(270000) # ms  
+duration=(3240000) # ms  
 watermark_interval=(200) # ms
-interval=(30000)
-nanoSleep_list=(100000) # rate=(1000) # t/s
-# nanoSleep_list=(0) # flow control
+interval=(360000)
+# nanoSleep_list=(100000) # rate=(1000) # t/s
+nanoSleep_list=(0) # flow control
 repetition_list=(1)
 
 build_common_args() {
