@@ -161,7 +161,7 @@ public class SourceRandomLive implements SourceFunction<SyntheticInput> {
         }
 
         int type = 0;
-        int key = random.nextInt(1000); // 1000 keys in total
+        int key = random.nextInt(100000); // 1000 keys in total
         int value = random.nextInt(20001) - 10000;  // [-10000, 10000]
 
         SyntheticInput tuple = new SyntheticInput(type, ts, key, value, System.currentTimeMillis());
