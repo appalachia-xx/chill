@@ -92,6 +92,8 @@ public class WindowCountStopsSW implements WoostTimeWindow<TupleInput, TupleCarS
     }
 
     public List<TupleCarStops> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        if (tuples.isEmpty()) return new ArrayList<>(0);
+        
         List<TupleCarStops> result = new ArrayList<>();
         
         boolean startStopped = false;

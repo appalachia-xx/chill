@@ -167,7 +167,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 TupleInput watermark = TupleInput.newWatermark(watermarkTS);
                 lastWMTS = watermarkTS;
                 lastEmittedWMWallClockTS = System.currentTimeMillis();
-                logger.debug("source emitted watermark: " + watermark);
+                // logger.debug("source emitted watermark: " + watermark);
                 return watermark; // not counted in the injectionrate
             }
         }
@@ -177,31 +177,8 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         if (baseTS > maxBaseEventTime) {
             maxBaseEventTime = baseTS;
         }
-        long ts;
-        // boolean shouldDisorder = outOfOrder && maxSkewMs > 0 && random.nextDouble() < disorderProb;
-        // if (shouldDisorder) {
-        //     // unsorted ts
-        //     long maxSkewUnits = tsMills ? maxSkewMs : (maxSkewMs / 1000L);
-        //     if (maxSkewUnits <= 0) {
-        //         ts = baseTS;
-        //     } else {
-        //         long disorderTS = random.nextInt((int)(maxSkewUnits + 1)); // random within [0,maxSkewUnits] as how much the ts is back
-        //         // long disorderTS = nextLongBound(random, maxSkewUnits + 1);
-        //         ts = baseTS + disorderTS; // ts within [baseT, baseTS + maxSkewUnits]
-        //         logger.debug("disorderTS = " + disorderTS + ", tuple's ts (" + ts + ") = System.currentTimeMillis (" + baseTS + ") + disorderTS (" + disorderTS + ")");
-        //         // ts = baseTS - maxSkewUnits;
-        //         if (ts < 0) {
-        //             ts = 0; // avoid negative ts
-        //         }
-        //     }
-        // } else {
-        //     // sorted ts
-        //     ts = baseTS;
-        //     logger.debug("sorted/unchanged ts: " + ts);
-        // }
-        ts = baseTS;
+        long ts = baseTS;
         // logger.debug("tuple's ts: " + ts);
-
         result.setTimestamp(ts); // write back the final ts
 
         // update the maxEventTime again (for the watermark)
