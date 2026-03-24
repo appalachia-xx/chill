@@ -65,7 +65,7 @@ def extract_time_from_trace(trace_path: Path):
 
 def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
                  pane_win, duration_s, seg, n_seg, colors,
-                 html_path, pdf_path, ms_to_s, repetitions,
+                 pdf_path, ms_to_s, repetitions,
                  head_drop, tail_drop, pad_ratio):
     def parse_list(x):
         if isinstance(x, str):
@@ -469,7 +469,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
 
     out_dir = os.path.join(base_folder, usecase)
     os.makedirs(out_dir, exist_ok=True)
-    fig.write_html(os.path.join(out_dir, html_path))
+    # fig.write_html(os.path.join(out_dir, html_path))
     fig.write_image(os.path.join(out_dir, pdf_path), format="pdf", width=W, height=H, scale=1)
     # fig.show()
 

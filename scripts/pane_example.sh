@@ -11,9 +11,9 @@ base_folder="./data/output_example/${usecase}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
     if [ "$sort" == "sorted" ]; then
-        input_file="/home/vincenzo/woost/data/input/input.txt"
+        input_file="./data/input/input.txt"
     else
-        input_file="/home/jingyu/data/chill_linearroad/input_unsorted.txt"
+        input_file="./data/input/input_unsorted.txt"
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
@@ -28,7 +28,6 @@ fi
 duration=(220000) # ms  
 watermark_interval=(200) # ms
 interval=(220000)
-# nanoSleep_list=(100000) # rate=(1000) # t/s
 nanoSleep_list=(0) # flow control
 repetition_list=(1 2 3 4 5)
 

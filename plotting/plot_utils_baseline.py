@@ -790,6 +790,6 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
     out_dir = os.path.join(base_folder, usecase)
     os.makedirs(out_dir, exist_ok=True)
 
-    fig.write_html(os.path.join(out_dir, html_path))
+    # fig.write_html(os.path.join(out_dir, html_path))
     fig.write_image(os.path.join(out_dir, pdf_path), format="pdf", width=W, height=H, scale=1)
     fig.show()

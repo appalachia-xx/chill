@@ -23,7 +23,7 @@ def plot_example_metrics_by_rate_violin(
         injection_rates, policy_mode_list, sorts,aggs, 
         col_index_range, highlight_wa, highlight_ws,
         head_drop, tail_drop,
-        html_path, pdf_path):
+        pdf_path):
     usecase = os.path.basename(os.path.normpath(base_path))
     violin_metrics = ["throughput.rate", "latency.average", "paneActive.count", "CPU-agg.average"]
 
@@ -399,6 +399,6 @@ def plot_example_metrics_by_rate_violin(
         margin=dict(t=60, b=30, r=10),
     )
 
-    fig.write_html(os.path.join(base_path, html_path))
+    # fig.write_html(os.path.join(base_path, html_path))
     fig.write_image(os.path.join(base_path, pdf_path), width=W, height=H, scale=1)
     # fig.show()
