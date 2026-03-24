@@ -3,8 +3,6 @@ package usecases.linearroad;
 import java.io.Serializable;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Iterator;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
@@ -35,8 +33,6 @@ public class WindowLinearCounterPane implements WoostTimeWindow<TupleInput, Tupl
     }
 
     public boolean isEmpty() {
-        // logger.debug("isEmpty() returns " + keyCounts.isEmpty() + " with keyCounts: " + keyCounts);
-        // return keyCounts.isEmpty();
         return count == 0;
     }
 

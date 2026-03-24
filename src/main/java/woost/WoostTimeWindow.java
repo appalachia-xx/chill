@@ -16,6 +16,8 @@ public interface WoostTimeWindow<IN extends RichTuple, OUT extends RichTuple> ex
     public void setLatestStimulus(long latestStimulus);
 
     public long getLastAddedTs();
+
+    // public long getLastAddedStimulus();
     
     List<OUT> mergeSlidingWin(List<OUT> panes, long winStart, long stimulus);
 

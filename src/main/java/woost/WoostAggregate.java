@@ -7,6 +7,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.Map.Entry;
 
 import common.metrics.Metric;
@@ -27,7 +28,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
     public Logger logger = LogManager.getLogger();
 
     private WoostTimeWindow<IN, OUT> aggregateWindow;
-    private HashMap<String, WoostTimeWindow<IN, OUT>> windows;
+    private ConcurrentHashMap<String, WoostTimeWindow<IN, OUT>> windows;
 
     private long earliestWinLeftBoundary = -1;
     private long watermarkEarliestLeftBoundary = -1;
@@ -59,7 +60,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
             boolean outOfOrder) 
             {
         super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor());
-        windows = new HashMap<>();
+        windows = new ConcurrentHashMap<>();
         this.aggregateWindow = aggregateWindow;
         this.currentWA = super.WA;
         this.currentWS = super.WS;
@@ -214,7 +215,7 @@ public class WoostAggregate<IN extends RichTuple, OUT extends RichTuple> extends
                     
                     tuplesChange -= window.getNumberOfTuples();
                     memoryChange -= window.getSizeInBytes();
-                    window.slideTo(watermarkEarliestLeftBoundary + currentWA);
+                    window.slideTo(earliestWinLeftBoundary + currentWA);
                     tuplesChange += window.getNumberOfTuples();
                     memoryChange += window.getSizeInBytes();
                     

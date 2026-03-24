@@ -56,7 +56,6 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
                 // logger.debug("remove keys: " + entry.getKey());
             }
         }
-        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
     }
 
     public void add (SyntheticInput t) {

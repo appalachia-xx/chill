@@ -1,0 +1,35 @@
+1774208629645,QuerySynthetic-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774208629648,Restart-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774208989659,Restart-switchRequested, t1: 1774208989659, switchoverEventtime: 1774208991000,1000,120000,Thread-2
+1774208989691,Restart-switchApplied, reconfigurationt2: 1774208989691, reconfiguration time: 32, switchoverEventtime: 1774208991000,1000,120000,agg
+1774208990549,Restart-convergeStart, firsPaneStartAfterSwitch: 1774208992000,1000,120000,agg
+1774209111858,Restart-converged, convergedTime: 122166, firsPaneStartAfterSwitch: 1774208992000, paneEnd: 1774209113000,1000,120000,agg
+1774209349659,Restart-switchRequested, t1: 1774209349659, switchoverEventtime: 1774209351000,1000,150000,Thread-2
+1774209349834,Restart-switchApplied, reconfigurationt2: 1774209349834, reconfiguration time: 175, switchoverEventtime: 1774209351000,1000,150000,agg
+1774209350546,Restart-convergeStart, firsPaneStartAfterSwitch: 1774209352000,1000,150000,agg
+1774209501668,Restart-converged, convergedTime: 151834, firsPaneStartAfterSwitch: 1774209352000, paneEnd: 1774209503000,1000,150000,agg
+1774209709660,Restart-switchRequested, t1: 1774209709660, switchoverEventtime: 1774209711000,7000,90000,Thread-2
+1774209710481,Restart-switchApplied, reconfigurationt2: 1774209710481, reconfiguration time: 821, switchoverEventtime: 1774209711000,7000,90000,agg
+1774209714524,Restart-convergeStart, firsPaneStartAfterSwitch: 1774209716000,7000,90000,agg
+1774209805547,Restart-converged, convergedTime: 95066, firsPaneStartAfterSwitch: 1774209716000, paneEnd: 1774209807000,7000,90000,agg
+1774210069660,Restart-switchRequested, t1: 1774210069660, switchoverEventtime: 1774210072000,7000,120000,Thread-2
+1774210069660,Restart-switchApplied, reconfigurationt2: 1774210069660, reconfiguration time: 0, switchoverEventtime: 1774210072000,7000,120000,agg
+1774210072523,Restart-convergeStart, firsPaneStartAfterSwitch: 1774210074000,7000,120000,agg
+1774210198524,Restart-converged, convergedTime: 128864, firsPaneStartAfterSwitch: 1774210074000, paneEnd: 1774210200000,7000,120000,agg
+1774210429660,Restart-switchApplied, reconfigurationt2: 1774210429660, reconfiguration time: 0, switchoverEventtime: 1774210432000,7000,150000,agg
+1774210429660,Restart-switchRequested, t1: 1774210429660, switchoverEventtime: 1774210432000,7000,150000,Thread-2
+1774210432545,Restart-convergeStart, firsPaneStartAfterSwitch: 1774210434000,7000,150000,agg
+1774210583546,Restart-converged, convergedTime: 153886, firsPaneStartAfterSwitch: 1774210434000, paneEnd: 1774210585000,7000,150000,agg
+1774210789661,Restart-switchApplied, reconfigurationt2: 1774210789661, reconfiguration time: 0, switchoverEventtime: 1774210792000,20000,90000,agg
+1774210789661,Restart-switchRequested, t1: 1774210789661, switchoverEventtime: 1774210792000,20000,90000,Thread-2
+1774210798526,Restart-convergeStart, firsPaneStartAfterSwitch: 1774210800000,20000,90000,agg
+1774210898525,Restart-converged, convergedTime: 108864, firsPaneStartAfterSwitch: 1774210800000, paneEnd: 1774210900000,20000,90000,agg
+1774211149661,Restart-switchApplied, reconfigurationt2: 1774211149661, reconfiguration time: 0, switchoverEventtime: 1774210792000,20000,120000,agg
+1774211149661,Restart-switchRequested, t1: 1774211149661, switchoverEventtime: 1774211152000,20000,120000,Thread-2
+1774211149701,Restart-convergeStart, firsPaneStartAfterSwitch: 1774211140000,20000,120000,agg
+1774211278526,Restart-converged, convergedTime: 128865, firsPaneStartAfterSwitch: 1774211140000, paneEnd: 1774211280000,20000,120000,agg
+1774211509662,Restart-switchApplied, reconfigurationt2: 1774211509662, reconfiguration time: 0, switchoverEventtime: 1774211512000,20000,150000,agg
+1774211509662,Restart-switchRequested, t1: 1774211509662, switchoverEventtime: 1774211512000,20000,150000,Thread-2
+1774211518524,Restart-convergeStart, firsPaneStartAfterSwitch: 1774211520000,20000,150000,agg
+1774211678526,Restart-converged, convergedTime: 168864, firsPaneStartAfterSwitch: 1774211520000, paneEnd: 1774211680000,20000,150000,agg
+1774211869658,QuerySynthetic-supportedWindowParams, 9 (wa,ws) combinations: (1,90) (1,120) (1,150) (7,90) (7,120) (7,150) (20,90) (20,120) (20,150),1000,90000,usecases.synthetic.QuerySynthetic.main()

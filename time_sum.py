@@ -1,7 +1,7 @@
 import re
 import sys
 
-log_file = "data/output_example_test/synthetic/sorted/strict/pane/281000/18,3/100/counter/flowControl/1/output.log"
+log_file = "data/output_test/synthetic/sorted/strict/pane/542000/1,7,20/90,120,150/heavy/flowControl/1/output.log"
 
 pattern = re.compile(
     r"discardAvg:\s*(\d+).*?collectAvg[:;]\s*(\d+).*?mergeAvg:\s*(\d+).*?cleanupAvg:\s*(\d+).*?paneIterAvg:\s*(\d+)"

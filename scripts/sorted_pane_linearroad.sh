@@ -6,31 +6,31 @@ sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
+combo_mode=${6:-product}
 
-base_folder="./data/output/${usecase}/${sort}/${policy}/${mode}"
+base_folder="./data/output/${usecase}/${combo_mode}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
     if [ "$sort" == "sorted" ]; then
-        input_file="/home/vincenzo/woost/data/input/input.txt"
+        input_file="./data/input/input.txt"
     else
-        input_file="/home/jingyu/data/chill_linearroad/input_unsorted.txt"
+        input_file="./data/input/input_unsorted.txt"
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
     input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
-    exit 1
+    exit 1　　
 fi
 
 # global settings
-duration=(3240000) # ms  
+duration=(360000) # ms  
 watermark_interval=(200) # ms
 interval=(360000)
 nanoSleep_list=(0) # rate: only flowControl
-repetition_list=(1 2 3) 
+repetition_list=(1 2 3 4 5) 
 
 build_common_args() {
     local nanoSleep="$1"
@@ -72,16 +72,25 @@ uniq_append() {
 
 # pane: switch (wa,ws) within the duration
 run_exp_pane() {
+local combo_mode="$1"
+    shift
     local -a pairs=( "$@" )
+
     local wa_list=() ws_list=()
+    local pair_list=()
+
     for p in "${pairs[@]}"; do
         IFS=',' read -r wa ws <<< "$p"
         uniq_append wa_list "$wa"
         uniq_append ws_list "$ws"
+        pair_list+=("${wa}:${ws}")
     done
-    local was wss
+    
+    local was wss pairs_arg
     was=$(IFS=, ; echo "${wa_list[*]}")
     wss=$(IFS=, ; echo "${ws_list[*]}")
+    pairs_arg=$(IFS=, ; echo "${pair_list[*]}")
+
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
@@ -109,10 +118,15 @@ run_exp_pane() {
                     exit 1
                 fi
 
-                local args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+                local args
+                if [ "$combo_mode" == "pair" ]; then
+                    args="-s ${target_folder} -pairs ${pairs_arg} -comboMode pair -policy ${policy} -e true -agg ${agg} ${common_args}"
+                else
+                    args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+fi
                 local log_file="${target_folder}/output.log"
 
-                echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
+                echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
 
                 mvn exec:java -Dexec.mainClass="${main_class}" \
                 -Dexec.args="${args}" \
@@ -168,15 +182,24 @@ run_exp_sw() {
     done
 }
 
-group1=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
-#group2=("1,120" "20,120")
+# group1=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
+group2=("1,90")
+group3=("20,150")
 
 if [ "$mode" == "pane" ]; then
-    run_exp_pane "${group1[@]}"
-    #run_exp_pane "${group2[@]}"
+    if [ "$combo_mode" == "pair" ]; then
+        # run_exp_pane pair "${group1[@]}"
+        run_exp_pane pair "${group2[@]}"
+        run_exp_pane pair "${group3[@]}"
+    else
+        # run_exp_pane product "${group1[@]}"
+        run_exp_pane product "${group2[@]}"
+        run_exp_pane product "${group3[@]}"
+    fi
 else
-    run_exp_sw "${group1[@]}"
-    #run_exp_sw "${group2[@]}"
+    # run_exp_sw "${group1[@]}"
+    run_exp_sw "${group2[@]}"
+    run_exp_sw "${group3[@]}"
 fi
 
 echo "all experiments are done"

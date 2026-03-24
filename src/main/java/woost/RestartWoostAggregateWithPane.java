@@ -260,15 +260,16 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         }
 
         long paneStartTime = paneCalculator.getPaneStartRestart(currentWA, currentWS, latestTimestamp);
+        // logger.debug("paneStartTime: " + paneStartTime + ", lastPaneStart: " + lastPaneStart);
 
         // aggregate the panes
         if (lastPaneStart < paneStartTime) {
             if (paneWindows.size() > 0) {
-                // panesActiveMetric.record(paneWindows.size());
                 panesActivePerSecMetric.record(paneWindows.size());
             }
             if (lastPaneStart >= 0) {
                 long paneLength = paneStartTime - lastPaneStart;
+                logger.debug("paneLength: " + paneLength);
                 paneLengthMetric.record(paneLength);
             }
             List<String> keysToRemove = new ArrayList<>();
@@ -282,6 +283,10 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 
                 pastPane.setLatestStimulus(t.getStimulus());
                 paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
+                // assert pastPane.getLastAddedStimulus() != -1;
+                // paneAggregatedResult.addAll(
+                //     pastPane.getAggregatedResultPerKey(lastPaneStart, 
+                //         pastPane.getLastAddedStimulus()));
 
                 tuplesChange -= pastPane.getNumberOfTuples();
                 memoryChange -= pastPane.getSizeInBytes();
@@ -427,6 +432,12 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                         }
                     }
                 }
+                // NavigableMap<Long, List<OUT>> panesView = globalPaneResults.subMap(earliestWinLeftBoundary, true, (earliestWinLeftBoundary + currentWS), false);
+                // for (List<OUT> paneResult: panesView.values()) {
+                //     if (paneResult != null) {
+                //         panesInWin.addAll(paneResult);
+                //     }
+                // }
 
                 long collectt1 = System.nanoTime();
                 collectNS += (collectt1 - collectt0);
@@ -505,7 +516,7 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         windowsChangeMetric.record(windowsChange);
 
         // logger.debug("final returned result: " + result);
-        // logTime();
+        logTime();
         return result;
     }
 
@@ -598,11 +609,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         long cleanupAvg = (pendingCleaupCount == 0) ? 0 : (pendingCleaupNS / pendingCleaupCount);
         long paneIterAvg = (paneIterCount == 0) ? 0 : (paneIterNS / paneIterCount);
 
-        // logger.debug("[time consuming (us)] discardAvg: " + discardAvg / 1000 + 
-        //             ", collectAvg; " + collectAvg / 1000 + 
-        //             ", mergeAvg: " + mergeAvg / 1000 + 
-        //             ", cleanupAvg: " + cleanupAvg / 1000 + 
-        //             ", paneIterAvg: " + paneIterAvg / 1000);
+        logger.debug("[time consuming (us)] discardAvg: " + discardAvg / 1000 + 
+                    ", collectAvg; " + collectAvg / 1000 + 
+                    ", mergeAvg: " + mergeAvg / 1000 + 
+                    ", cleanupAvg: " + cleanupAvg / 1000 + 
+                    ", paneIterAvg: " + paneIterAvg / 1000);
         // reset
         discardNS = collectNS = mergeNS = pendingCleaupNS = paneIterNS = 0;
         discardCount = collectCount = mergeCount = pendingCleaupCount = paneIterCount = 0;

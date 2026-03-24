@@ -6,8 +6,9 @@ sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
+combo_mode=${6:-product}
 
-base_folder="./data/output_test/${usecase}/${sort}/${policy}/${mode}"
+base_folder="./data/output_test/${usecase}/${combo_mode}/${sort}/${policy}/${mode}"
 
 if [ "$usecase" == "linearroad" ]; then
     if [ "$sort" == "sorted" ]; then
@@ -26,9 +27,9 @@ else
 fi
 
 # global settings
-duration=(3240000) # ms  
+duration=(540000) # ms  
 watermark_interval=(200) # ms
-interval=(360000)
+interval=(60000)
 # nanoSleep_list=(100000) # rate=(1000) # t/s
 nanoSleep_list=(0) # flow control
 repetition_list=(1)
@@ -70,19 +71,29 @@ uniq_append() {
   for x in "${arr[@]}"; do [[ "$x" == "$val" ]] && return; done
   arr+=("$val")
 }
-
+# give bigger stack to JVM
+# DEFAULT_MAVEN_OPTS="${MAVEN_OPTS:--Xms1g -Xmx1g}"
 # pane: switch (wa,ws) within the duration
 run_exp_pane() {
+    local combo_mode="$1"
+    shift
     local -a pairs=( "$@" )
+
     local wa_list=() ws_list=()
+    local pair_list=()
+
     for p in "${pairs[@]}"; do
         IFS=',' read -r wa ws <<< "$p"
         uniq_append wa_list "$wa"
         uniq_append ws_list "$ws"
+        pair_list+=("${wa}:${ws}")
     done
-    local was wss
+
+    local was wss pairs_arg
     was=$(IFS=, ; echo "${wa_list[*]}")
     wss=$(IFS=, ; echo "${ws_list[*]}")
+    pairs_arg=$(IFS=, ; echo "${pair_list[*]}")
+
     # iterate over all combinations of values
     for duration in "${duration[@]}"; do
         for nanoSleep in "${nanoSleep_list[@]}"; do
@@ -110,12 +121,18 @@ run_exp_pane() {
                     exit 1
                 fi
 
-                local args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+                local args
+                if [ "$combo_mode" == "pair" ]; then
+                    args="-s ${target_folder} -pairs ${pairs_arg} -comboMode pair -policy ${policy} -e true -agg ${agg} ${common_args}"
+                else
+                    args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+                fi
                 local log_file="${target_folder}/output.log"
 
-                echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
+                echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
+                echo "MAVEN_OPTS=${DEFAULT_MAVEN_OPTS}"
 
-                mvn exec:java -Dexec.mainClass="${main_class}" \
+                MAVEN_OPTS="${DEFAULT_MAVEN_OPTS}" mvn exec:java -Dexec.mainClass="${main_class}" \
                 -Dexec.args="${args}" \
                 -Dexec.redirectOutput=true >> "$log_file" 2>&1
             done
@@ -154,11 +171,12 @@ run_exp_sw() {
                 local log_file="${target_folder}/output.log"       
 
                 echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
+                echo "MAVEN_OPTS=${DEFAULT_MAVEN_OPTS}"
 
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
+                # MAVEN_OPTS="${DEFAULT_MAVEN_OPTS}" mvn exec:java -Dexec.mainClass="${main_class}" \
                 #             -Dexec.args="${args}" \
                 #             -Dlog4j2.configurationFile=log4j-silent.xml
-                mvn exec:java -Dexec.mainClass="${main_class}" \
+                MAVEN_OPTS="${DEFAULT_MAVEN_OPTS}" mvn exec:java -Dexec.mainClass="${main_class}" \
                                 -Dexec.args="${args}" \
                                 -Dexec.redirectOutput=true >> "$log_file" 2>&1
             
@@ -167,15 +185,20 @@ run_exp_sw() {
     done
 }
 
-# group1=("7,90" "7,150")
-group2=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
+group1=("1,120" "20,120")
+# group2=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
 # run first group
 if [ "$mode" == "pane" ]; then
-    # run_exp_pane "${group1[@]}"
-    run_exp_pane "${group2[@]}"
+    if [ "$combo_mode" == "pair" ]; then
+        run_exp_pane pair "${group1[@]}"
+        # run_exp_pane pair "${group2[@]}"
+    else 
+        run_exp_pane product "${group1[@]}"
+        # run_exp_pane product "${group2[@]}"
+    fi
 else
-    # run_exp_sw "${group1[@]}"
-    run_exp_sw "${group2[@]}"
+    run_exp_sw "${group1[@]}"
+    # run_exp_sw "${group2[@]}"
 fi
 
 echo "all experiments are done"

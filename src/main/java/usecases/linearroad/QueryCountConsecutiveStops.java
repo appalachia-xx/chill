@@ -72,6 +72,9 @@ public class QueryCountConsecutiveStops {
         options.addOption("disorderProb", "disorderProb", true, "Probability of disordered tuple's ts");
         options.addOption("agg", "aggregator", true, "aggregator: counter/heavy");
 
+        options.addOption("pairs", "pairs", true, "(wa,ws) is pair or product");
+        options.addOption("comboMode", "comboMode", true, "combination mode: product or pair");
+
         CommandLineParser parser = new DefaultParser();
         CommandLine cmd = parser.parse(options, args);
 
@@ -92,31 +95,104 @@ public class QueryCountConsecutiveStops {
         long maxSkewMs = Long.parseLong(cmd.getOptionValue("maxSkewMs", "1000"));
         long allowedLatenessMs = Long.parseLong(cmd.getOptionValue("latenessMs", "0"));
         double disorderProb = Double.parseDouble(cmd.getOptionValue("disorderProb", "0"));
-        String aggType = cmd.getOptionValue("agg", "counter").toLowerCase();
+        String aggType = cmd.getOptionValue("agg","counter").toLowerCase();
 
-        List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
-        List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
-        long initialwa = waList.get(0);
-        long initialws = wsList.get(0);
+        // List<Long> waList = Arrays.stream(cmd.getOptionValue("wa").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        // List<Long> wsList = Arrays.stream(cmd.getOptionValue("ws").split(",")).map(Long::parseLong).collect(Collectors.toList());
+        // long initialwa = waList.get(0);
+        // long initialws = wsList.get(0);
 
-        if (tsMills) {
-            waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
-            wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
-            initialwa *= 1000;
-            initialws *= 1000;
-        }
+        // if (tsMills) {
+        //     waList = waList.stream().map(v -> v * 1000).collect(Collectors.toList());
+        //     wsList = wsList.stream().map(v -> v * 1000).collect(Collectors.toList());
+        //     initialwa *= 1000;
+        //     initialws *= 1000;
+        // }
 
-        if (waList.isEmpty() || wsList.isEmpty()) {
-            throw new IllegalArgumentException("wa and ws lists cannot be empty!");
-        }
+        // if (waList.isEmpty() || wsList.isEmpty()) {
+        //     throw new IllegalArgumentException("wa and ws lists cannot be empty!");
+        // }
 
-        // initialize and generate all combinations of (wa, ws)
+        // // initialize and generate all combinations of (wa, ws)
+        // List<WindowParam> paramCombos = new ArrayList<>();
+        // for (long wa: waList) {
+        //     for (long ws: wsList) {
+        //         paramCombos.add(new WindowParam(wa, ws));
+        //     }
+        // }
+        String comboMode = cmd.getOptionValue("comboMode", "product").toLowerCase();
+        List<Long> waList = new ArrayList<>();
+        List<Long> wsList = new ArrayList<>();
+        List<Long> runtimeWaList = new ArrayList<>(); // scaled if tsMills = true
+        List<Long> runtimeWsList = new ArrayList<>(); // scaled if tsMills = true
         List<WindowParam> paramCombos = new ArrayList<>();
-        for (long wa: waList) {
-            for (long ws: wsList) {
-                paramCombos.add(new WindowParam(wa, ws));
+
+        if (comboMode.equals("pair")) {
+            String pairsOpt = cmd.getOptionValue("pairs", "").trim();
+            if (pairsOpt.isEmpty()) {
+                throw new IllegalArgumentException("pairs cannot be empty when comboMode=pair");
+            }
+
+            for (String pair : pairsOpt.split(",")) {
+                String[] parts = pair.trim().split(":");
+                if (parts.length != 2) {
+                    throw new IllegalArgumentException("invalid pair format: " + pair + ", expected wa:ws");
+                }
+
+                long wa = Long.parseLong(parts[0].trim());
+                long ws = Long.parseLong(parts[1].trim());
+
+                waList.add(wa);
+                wsList.add(ws);
+
+                long runtimeWa = tsMills ? wa * 1000 : wa;
+                long runtimeWs = tsMills ? ws * 1000 : ws;
+
+                runtimeWaList.add(runtimeWa);
+                runtimeWsList.add(runtimeWs);
+
+                paramCombos.add(new WindowParam(runtimeWa, runtimeWs));
+            }
+        } else {
+            waList = Arrays.stream(cmd.getOptionValue("wa").split(","))
+                    .map(Long::parseLong)
+                    .collect(Collectors.toList());
+            wsList = Arrays.stream(cmd.getOptionValue("ws").split(","))
+                    .map(Long::parseLong)
+                    .collect(Collectors.toList());
+
+            if (waList.isEmpty() || wsList.isEmpty()) {
+                throw new IllegalArgumentException("wa and ws lists cannot be empty!");
+            }
+
+            runtimeWaList = tsMills 
+                            ? waList.stream().map(v -> v * 1000).collect(Collectors.toList())
+                            : new ArrayList<>(waList);
+            runtimeWsList = tsMills
+                            ? wsList.stream().map(v -> v * 1000).collect(Collectors.toList())
+                            : new ArrayList<>(wsList);
+  
+            for (long wa : runtimeWaList) {
+                for (long ws : runtimeWsList) {
+                    paramCombos.add(new WindowParam(wa, ws));
+                }
             }
         }
+
+        if (paramCombos.isEmpty()) {
+            throw new IllegalArgumentException("No valid (wa, ws) combinations found!");
+        }
+
+        long initialwa = paramCombos.get(0).wa;
+        long initialws = paramCombos.get(0).ws;
+        // log all supported (wa,ws) combinations
+        String supportedWindowParams = paramCombos.stream().map(p -> {
+            long supportedWA = tsMills ? p.wa / 1000 : p.wa;
+            long supportedWS = tsMills ? p.ws / 1000 : p.ws;
+            return "(" + supportedWA + "," + supportedWS + ")";
+        }).collect(Collectors.joining(" "));
+        logger.debug(paramCombos.size() + " (wa,ws) combinations: " + supportedWindowParams);
+        
         // use the first combo for initial config
         WindowParam initialParam = paramCombos.get(0);
 
@@ -142,7 +218,7 @@ public class QueryCountConsecutiveStops {
 
                 WoostTimeWindow<TupleInput, TupleCarStops> windowType = makeWindow(aggType, paneEnabled);
                 agg = q.addOperator(new StrictWoostAggregateWithPane<>(
-                "agg", 0, 1, initialParam.ws, initialParam.wa, windowType, waList, wsList, outOfOrder, tsMills));
+                "agg", 0, 1, initialParam.ws, initialParam.wa, windowType, runtimeWaList, runtimeWsList, outOfOrder, tsMills));
                 logger.debug("using StrictWoostAggregateWithPane with " + windowType + ", initial wa/ws: " + initialParam.wa + "/" + initialParam.ws);
                 aggRef.set(agg);
             } else if (policy.equals("restart")) {
@@ -230,7 +306,8 @@ public class QueryCountConsecutiveStops {
     private static WoostTimeWindow<TupleInput, TupleCarStops> makeWindow(String aggType, boolean paneEnabled) {
         switch(aggType) {
             case "heavy":
-                return new WindowCountStops(); // heavy aggregator
+                // return new WindowCountStops(); // heavy aggregator
+                return paneEnabled ? new WindowCountStopsPane() : new WindowCountStopsSW();
             case "counter":
             default:
                 return paneEnabled ? new WindowLinearCounterPane() : new WindowLinearCounterSW(); // light aggregator

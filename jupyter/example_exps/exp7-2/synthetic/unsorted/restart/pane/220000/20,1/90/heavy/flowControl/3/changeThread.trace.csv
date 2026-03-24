@@ -1,0 +1,4 @@
+1774350582685,QuerySynthetic-init,20000,90000,usecases.synthetic.QuerySynthetic.main()
+1774350582689,Restart-init,20000,90000,usecases.synthetic.QuerySynthetic.main()
+1774350802696,Restart-switchRequested, t1: 1774350802696, switchoverEventtime: 1774350805000,1000,90000,Thread-2
+1774350802696,QuerySynthetic-supportedWindowParams, 2 (wa,ws) combinations: (20,90) (1,90),20000,90000,usecases.synthetic.QuerySynthetic.main()

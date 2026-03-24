@@ -17,7 +17,6 @@ if [ "$usecase" == "linearroad" ]; then
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    # input_file="/home/jingyu/data/chill_synthetic/synthetic.csv"
     input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
@@ -26,9 +25,9 @@ else
 fi
 
 # global settings
-duration=(280000) # ms  
+duration=(220000) # ms  
 watermark_interval=(200) # ms
-interval=(280000)
+interval=(220000)
 # nanoSleep_list=(100000) # rate=(1000) # t/s
 nanoSleep_list=(0) # flow control
 repetition_list=(1 2 3 4 5)
@@ -126,12 +125,23 @@ run_exp_pane() {
     done
 }
 
-group1=("18,100" "3,100")
-group2=("18,100" "18,145" "3,100" "3,145")
-group3=("18,100" "18,145" "10,100" "10,145" "3,100" "3,145")
-group4=("18,100" "18,125" "18,145" "10,100" "10,125" "10,145" "3,100" "3,125" "3,145")
-group5=("18,100" "18,125" "18,145" "13,100" "13,125" "13,145" "8,100" "8,125" "8,145" "3,100" "3,125" "3,145")
-# run first group
+if [ "$usecase" == "synthetic" ]; then
+    group1=("20,90" "1,90")
+    group2=("20,90" "20,150" "1,90" "1,150")
+    group3=("20,90" "20,150" "7,90" "7,150" "1,90" "1,150")
+    group4=("20,90" "20,120" "20,150" "7,90" "7,120" "7,150" "1,90" "1,120" "1,150")
+    group5=("20,90" "20,120" "20,150" "15,90" "15,120" "15,150" "7,90" "7,120" "7,150" "1,90" "1,120" "1,150")
+elif [ "$usecase" == "linearroad" ]; then
+    group1=("20,90" "40,90")
+    group2=("20,90" "20,150" "40,90" "40,150")
+    group3=("20,90" "20,150" "40,90" "40,150" "60,90" "60,150")
+    group4=("20,90" "20,120" "20,150" "40,90" "40,120" "40,150" "60,90" "60,120" "60,150")
+    group5=("20,90" "20,110" "20,130" "20,150" "40,90" "40,110" "40,130" "40,150" "60,90" "60,110" "60,130" "60,150")
+else
+    echo "invalid usecase when defining groups: $usecase"
+    exit 1
+fi
+
 if [ "$mode" == "pane" ]; then
     run_exp_pane "${group1[@]}"
     run_exp_pane "${group2[@]}"

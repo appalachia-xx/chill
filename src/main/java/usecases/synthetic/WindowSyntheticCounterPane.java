@@ -62,7 +62,7 @@ public class WindowSyntheticCounterPane implements WoostTimeWindow<SyntheticInpu
     }
 
     public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
-        if(count == 0) return new ArrayList<>();
+        if (count == 0) return new ArrayList<>();
         List<SyntheticOutput> out = new ArrayList<>(1);
         out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), (int) count, stimulus));
         return out;
@@ -92,7 +92,6 @@ public class WindowSyntheticCounterPane implements WoostTimeWindow<SyntheticInpu
     public void setParallelismDegree(int d) {}
 
     public int getNumberOfTuples() {
-        // return keyCounts.values().stream().mapToInt(List::size).sum();
         return (int) count;
     }
 
@@ -109,7 +108,7 @@ public class WindowSyntheticCounterPane implements WoostTimeWindow<SyntheticInpu
     }
 
     public String toString() {
-        return "WindowSyntheticCounter [paneStart=" + currentPaneStart + 
+        return "WindowSyntheticCounterPane [paneStart=" + currentPaneStart + 
         ", key=" + key +
         ", count=" + count +
         ", getLastAddedts=" + getLastAddedTs + 

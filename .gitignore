@@ -1,6 +1,8 @@
 data/
-jupyter/exps
-jupyter/example_exps
+jupyter/exps/*
+!jupyter/exps/exp16-7
+jupyter/example_exps/*
+!jupyter/example_exps/exp7-2
 jupyter/testExps
 target/
 .vscode/
