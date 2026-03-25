@@ -312,7 +312,7 @@ def plot_example_metrics_by_rate_violin(
             title_text=y_labels.get(metric, metric),
             # title_standoff=10,
             automargin=True,
-            title_font=dict(size=9),
+            title_font=dict(size=10),
             tickfont=dict(size=9),
             exponentformat="power",
             showexponent="all",

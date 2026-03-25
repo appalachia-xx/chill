@@ -32,18 +32,6 @@ interval=(360000)
 nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1 2 3 4 5) 
 
-# baseline vs non-baseline
-# sw: baseline, no switching, each run lasts one interval
-# pane: non-baseline, one run contains multiple intervals
-# if [ "$mode" == "sw" ]; then
-#     duration=("${interval[0]}")
-# elif [ "$mode" == "pane" ]; then
-#     duration=($(( ${interval[0]} * 9 )))
-# else
-#     echo "invalid mode: $mode"
-#     exit 1
-# fi
-
 build_common_args() {
     local nanoSleep="$1"
     local duration="$2"

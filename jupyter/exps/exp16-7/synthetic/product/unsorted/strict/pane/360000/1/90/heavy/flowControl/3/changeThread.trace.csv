@@ -1,0 +1,3 @@
+1774412871326,QuerySynthetic-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774412871333,Strict-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774413231345,QuerySynthetic-supportedWindowParams, 1 (wa,ws) combinations: (1,90),1000,90000,usecases.synthetic.QuerySynthetic.main()
