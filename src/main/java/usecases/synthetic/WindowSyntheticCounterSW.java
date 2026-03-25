@@ -35,13 +35,11 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
     }
 
     public boolean isEmpty() {
-        // logger.debug("isEmpty() returns " + keyCounts.isEmpty() + " with keyCounts: " + keyCounts);
         return keyCounts.isEmpty();
     }
 
     public void slideTo (long ts) {
         currentWinLeftBoundary = ts;
-        // logger.debug("sliding to " + currentWinLeftBoundary + ", keysCounts = " + keyCounts);
         for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
             Map.Entry<String, List<Long>> entry = it.next();
             List<Long> timestamps = entry.getValue();
@@ -53,14 +51,12 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
 
             if (entry.getValue().isEmpty()) {
                 it.remove(); // remove the key if no valid timestamps (values) left
-                // logger.debug("remove keys: " + entry.getKey());
             }
         }
     }
 
     public void add (SyntheticInput t) {
         String k = t.getKey();
-        // keyCounts.put(k, keyCounts.getOrDefault(k, 0) + 1);
         List<Long> list = keyCounts.get(k);
         if (list == null) {
             list = new LinkedList<>();
@@ -156,10 +152,4 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
         ", getLastAddedts=" + getLastAddedTs + 
         ", latestStimulus=" + latestStimulus + "]";
     }
-
-    // @Override
-    // public long getLastAddedStimulus() {
-    //     // TODO Auto-generated method stub
-    //     throw new UnsupportedOperationException("Unimplemented method 'getLastAddedStimulus'");
-    // }
 }

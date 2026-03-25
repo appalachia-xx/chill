@@ -27,7 +27,6 @@ public class WindowSyntheticSW implements WoostTimeWindow<SyntheticInput, Synthe
     long squareSum;
     // Latency related
     transient long latestStimulus;
-    // long lastAddedStimulus;
 
     public WindowSyntheticSW() {
         tuples = new LinkedList<>();
@@ -57,24 +56,18 @@ public class WindowSyntheticSW implements WoostTimeWindow<SyntheticInput, Synthe
             SyntheticInput t = tuples.poll();
             // 20 has been estimated using LinedListOverheadTest
             tuplesSize -= t.getSize();
-            // squaresSum -=  Math.sqrt(Math.pow(t.getValue(), 2));
-            long value = t.getValue();
-            long square = safeSquare(value);
-            squareSum = safeSub(squareSum, square);
+            squareSum -= squaredValue(t);
         }
         currentWinLeftBoundary = ts;
     }
 
     @Override
     public void add(SyntheticInput t) {
+        squareSum += squaredValue(t);
         tuples.add(t);
         // 20 has been estimated using LinedListOverheadTest
         tuplesSize += t.getSize();
         getLastAddedTs = t.getTimestamp();
-
-        long value = t.getValue();
-        long square = safeSquare(value);
-        squareSum = safeAdd(squareSum, square);
     }
 
     public SyntheticOutput getAggregatedResult() {
@@ -82,12 +75,22 @@ public class WindowSyntheticSW implements WoostTimeWindow<SyntheticInput, Synthe
     }
 
     public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
-        return new SyntheticOutput(winStart, key, squareSum, latestStimulus);
+        long result = 0;
+        for (SyntheticInput tuple: tuples) {
+            if (tuple.getTimestamp() < winStart) continue;
+            if (tuple.getTimestamp() >= winEnd) break;
+            result += squaredValue(tuple);
+        }
+        return new SyntheticOutput(winStart, key, result, latestStimulus);
     }
 
     public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
         List<SyntheticOutput> result = new ArrayList<>();
-        result.add(new SyntheticOutput(paneStartTime, key, squareSum, stimulus));
+        long currentPaneSquareSum = 0;
+        for (SyntheticInput tuple: tuples) {
+            currentPaneSquareSum += squaredValue(tuple);
+        }
+        result.add(new SyntheticOutput(paneStartTime, key, currentPaneSquareSum, stimulus));
         return result;
     }
 
@@ -149,28 +152,8 @@ public class WindowSyntheticSW implements WoostTimeWindow<SyntheticInput, Synthe
                 + ", latestStimulus=" + latestStimulus + "]";
     }
 
-    // helper methods to avoid overflow
-    private static long safeSquare(long v) {
-        try {
-            return Math.multiplyExact(v, v);
-        } catch (ArithmeticException overflow) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    private static long safeAdd(long a, long b) {
-        try {
-            return Math.addExact(a, b);
-        } catch (ArithmeticException overflow) {
-            return Long.MAX_VALUE;
-        }
-    }
-
-    private static long safeSub(long a, long b) {
-        try {
-            return Math.subtractExact(a, b);
-        } catch (ArithmeticException overflow) {
-            return Long.MIN_VALUE;
-        }
+    private long squaredValue(SyntheticInput t) {
+        long v = t.getValue();
+        return v * v;
     }
 }

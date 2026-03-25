@@ -19,8 +19,7 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     String key;
     long getLastAddedTs;
     transient long latestStimulus;
-
-    long sumAbs = 0;
+    long squareSum = 0;
     long tupleSize = 0;
 
     @Override
@@ -34,18 +33,18 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     }
 
     public boolean isEmpty() {
-        return sumAbs == 0;
+        return squareSum == 0;
     }
 
     public void slideTo(long ts) {
         currentPaneStart = ts;
-        sumAbs = 0;
+        squareSum = 0;
         tupleSize = 0;
         getLastAddedTs = Long.MIN_VALUE;
     }
 
     public void add(SyntheticInput t) {
-        sumAbs += Math.abs(t.getValue());
+        squareSum +=squaredValue(t);
         tupleSize += t.getSize();
         getLastAddedTs = t.getTimestamp();
     }
@@ -56,15 +55,15 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
 
     public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
         // // only output results when currentPaneStart == winStart
-        if (sumAbs == 0) return null;
+        if (squareSum == 0) return null;
         if (winStart != currentPaneStart) return null;
-        return new SyntheticOutput(winStart, Long.parseLong(key), sumAbs, latestStimulus);
+        return new SyntheticOutput(winStart, Long.parseLong(key), squareSum, latestStimulus);
     }
 
     public List<SyntheticOutput> getAggregatedResultPerKey(long paneStartTime, long stimulus) {
-        if (sumAbs == 0) return new ArrayList<>();
+        if (squareSum == 0) return new ArrayList<>();
         List<SyntheticOutput> out = new ArrayList<>(1);
-        out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), sumAbs, stimulus));
+        out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), squareSum, stimulus));
         return out;
     }
 
@@ -91,7 +90,7 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     public void setParallelismDegree(int d) {}
 
     public int getNumberOfTuples() {
-        return sumAbs == 0 ? 0 : 1;
+        return squareSum == 0 ? 0 : 1;
     }
 
     public long getSizeInBytes() {
@@ -109,8 +108,13 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     public String toString() {
         return "WindowSyntheticPane [paneStart=" + currentPaneStart
                 + ", key=" + key
-                + ", sumAbs=" + sumAbs
+                + ", squareSum=" + squareSum
                 + ", getLastAddedTs=" + getLastAddedTs
                 + ", latestStimulus=" + latestStimulus + "]";
+    }
+
+    private long squaredValue(SyntheticInput t) {
+        long v = t.getValue();
+        return v * v;
     }
 }

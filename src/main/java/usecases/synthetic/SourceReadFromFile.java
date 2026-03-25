@@ -43,7 +43,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval) {
         Validate.notBlank(path, "path");
         this.path = path;
-        // throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
         r = new Random();
         this.type = type;
@@ -119,7 +118,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             default:
                 break;
         }
-        // throughputMetric.record(1);
 
         // // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
         // if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
@@ -161,7 +159,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             logger.warn("text source failed to read", e);
             done = true;
         }
-        // done = (nextLine == null);
         return nextLine;
     }
 
@@ -178,7 +175,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             throw new IllegalArgumentException(String.format("file not found: %s", path));
         }
         this.enabled = true;
-        // throughputMetric.enable();
         injectionRateMetric.enable();
     }
 
@@ -195,7 +191,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
         } catch (IOException e) {
             logger.warn("problem closing file {}: {}", path, e);
         }
-        // throughputMetric.disable();
         injectionRateMetric.disable();
     }
 

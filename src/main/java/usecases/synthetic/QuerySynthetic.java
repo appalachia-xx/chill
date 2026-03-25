@@ -315,7 +315,7 @@ public class QuerySynthetic {
         switch(aggType) {
             case "heavy":
                 // return new WindowSynthetic(); // heavy aggregator
-                return paneEnabled ? new WindowSyntheticPane() : new WindowSynthetic(); // heavy aggregator
+                return paneEnabled ? new WindowSyntheticPane() : new WindowSyntheticSW(); // heavy aggregator
             case "counter":
             default:
                 return paneEnabled ? new WindowSyntheticCounterPane() : new WindowSyntheticCounterSW(); // light aggregator
