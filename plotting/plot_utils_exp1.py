@@ -328,7 +328,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
         rows=n_rows,
         cols=1,
         shared_xaxes=True,
-        vertical_spacing=0.012,
+        vertical_spacing=0.015,
     )
 
     for row_idx, spec in enumerate(metric_specs, start=1):
@@ -353,7 +353,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
                 row=row_idx, col=1
             )
         
-        log_tick_step = 0.3 if usecase == "synthetic" else 0.2
+        log_tick_step = 0.3 if usecase == "synthetic" else 0.5
         if spec["log"]:
             tickvals, ticktext = format_log_ticks(spec["range"], log_tick_step)
             current_arrays = [data[case_name][spec["key"]] for case_name in spec["cases"]]
@@ -361,7 +361,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
 
             fig.update_yaxes(
                 title_text=spec["title"],
-                title_font=dict(size=10),
+                title_font=dict(size=18),
                 type="log",
                 range=spec["range"],
                 tickmode="array",
@@ -376,7 +376,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
 
             fig.update_yaxes(
                 title_text=spec["title"],
-                title_font=dict(size=10),
+                title_font=dict(size=18),
                 range=spec["range"],
                 exponentformat="power",
                 showexponent="all",
@@ -398,7 +398,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
         text=r"$(wa,ws):$",
         # text="(wa,ws):",
         showarrow=False,
-        font=dict(size=9),
+        font=dict(size=18),
     )
 
     for i, (a, b) in enumerate(combinations):
@@ -410,7 +410,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
             # text=f"({a},{b})",
             text=rf"$({a},{b})$",
             showarrow=False,
-            font=dict(size=9),
+            font=dict(size=16),
             textangle=0,
         )
 
@@ -418,7 +418,7 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
         tickvals=tick_vals,
         ticktext=[str(v) for v in tick_vals],
         title_text="Time (s)",
-        title_font=dict(size=9),
+        title_font=dict(size=16),
         title_standoff=0,
         row=n_rows, col=1
     )
@@ -442,17 +442,17 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
     for r in range(1, n_rows + 1):
         fig.update_xaxes(
             showline=True, linecolor="black", linewidth=1, mirror="ticks",
-            ticks="", ticklen=2, tickfont=dict(color="black", size=9),
+            ticks="", ticklen=2, tickfont=dict(color="black", size=16),
             showgrid=False, zeroline=False, row=r, col=1
         )
         fig.update_yaxes(
             showline=True, linecolor="black", linewidth=1, mirror=True,
-            ticks="inside", ticklen=2, tickcolor="black", tickfont=dict(color="black", size=9),
+            ticks="inside", ticklen=2, tickfont=dict(color="black", size=16),
             showgrid=False, zeroline=False, row=r, col=1
         )
 
-    H = 700
-    W = 500
+    H = 900
+    W = 700
     fig.update_layout(
         height=H,
         width=W,
@@ -460,13 +460,12 @@ def plot_metrics(base_folder, usecase, agg, injectionrate, duration, wa, ws,
         legend=dict(
             orientation="h",
             x=0.5, xanchor="center",
-            y=1.005, yanchor="bottom",
-            font=dict(size=9),
+            y=1.02, yanchor="bottom",
+            font=dict(size=16),
         ),
-        margin=dict(l=30, r=10, t=20, b=10),
+        margin=dict(l=30, r=20, t=20, b=10),
         shapes=shapes,
     )
-
     out_dir = os.path.join(base_folder, usecase)
     os.makedirs(out_dir, exist_ok=True)
     # fig.write_html(os.path.join(out_dir, html_path))

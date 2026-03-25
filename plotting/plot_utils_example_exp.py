@@ -56,7 +56,6 @@ def plot_example_metrics_by_rate_violin(
 
     cols = len(columns)
     rows = len(violin_metrics)
-    # start_idx = 1 if not col_index_range else int(col_index_range[0])
 
     specs = [[{} for _ in range(cols)] for _ in range(rows)]
 
@@ -270,8 +269,8 @@ def plot_example_metrics_by_rate_violin(
                 lower = low / 1.03
                 upper = high * 1.05
             elif metric == "latency.average":
-                lower = low / 1.1
-                upper = high * 1.05
+                lower = low / 2.5
+                upper = high * 1.5
             elif metric == "paneActive.count":
                 lower = low / 1.4
                 upper = high * 1.4
@@ -282,14 +281,14 @@ def plot_example_metrics_by_rate_violin(
             if low <= 0 or high <= 0:
                 continue
             if metric == "throughput.rate":
-                lower = low / 1.2
+                lower = low / 1.5
                 upper = high * 1.2
             elif metric == "latency.average":
-                lower = (low - 0.02) / 0.78
-                upper = high * 1.07
+                lower = low / 2
+                upper = high * 2
             elif metric == "paneActive.count":
-                lower = low / 1.2
-                upper = high * 1.2
+                lower = low / 1.55
+                upper = high * 1.55
             elif metric == "CPU-agg.average":
                 lower = low / 1.01
                 upper = high * 1.01
@@ -312,8 +311,8 @@ def plot_example_metrics_by_rate_violin(
             title_text=y_labels.get(metric, metric),
             # title_standoff=10,
             automargin=True,
-            title_font=dict(size=10),
-            tickfont=dict(size=9),
+            title_font=dict(size=18),
+            tickfont=dict(size=16),
             exponentformat="power",
             showexponent="all",
             row=r, col=1,
@@ -342,7 +341,7 @@ def plot_example_metrics_by_rate_violin(
             title_text = f"{wa_set_str}<br>{ws_set_str}"
         fig.add_annotation(
             text=title_text,
-            font=dict(size=9),
+            font=dict(size=16),
             xref=f"x{(c if c > 1 else '')} domain",
             yref=f"y{(1 if 1 > 1 else '')} domain",
             x=0.5,
@@ -382,8 +381,8 @@ def plot_example_metrics_by_rate_violin(
             )
         )
 
-    H = 120 * rows
-    W = 120 * cols
+    H = 180 * rows
+    W = 150 * cols
     fig.update_layout(
         height=H, width=W,
         template=None,
@@ -391,9 +390,9 @@ def plot_example_metrics_by_rate_violin(
         boxmode="group", boxgap=0.0, boxgroupgap=0.0,
         legend=dict(
             orientation="h",
-            yanchor="bottom", y=1.05,
+            yanchor="bottom", y=1.04,
             xanchor="center", x=0.5,
-            font=dict(size=9),
+            font=dict(size=16),
         ),
         shapes=borders,
         margin=dict(t=60, b=30, r=10),

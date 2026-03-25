@@ -177,8 +177,7 @@ run_exp_sw() {
                 # mvn exec:java -Dexec.mainClass="${main_class}" \
                 #                 -Dexec.args="${args}" \
                 #                 -Dexec.redirectOutput=true >> "$log_file" 2>&1
-            
-            done
+                        done
         done
     done
 }

@@ -71,8 +71,7 @@ def sci_html(x, decimals=2):
     mant = x / (10 ** exp)
     return f"{mant:.{decimals}f}×10<sup>{exp}</sup>"
 
-def plot_violin_baseline_pane(base_folder, usecase, duration, colors, 
-                              pdf_path,
+def plot_violin_baseline_pane(base_folder, usecase, duration, colors, pdf_path,
                               head_drop, tail_drop):
     base_folder = Path(base_folder)
     usecase_root = usecase.split("/")[0]
@@ -123,7 +122,7 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
         cols=n_cols,
         subplot_titles=subplot_titles,
         vertical_spacing=0.008,
-        horizontal_spacing=0.09,
+        horizontal_spacing=0.1,
     )
 
     row_max = {metric: 0 for metric in metric_order}
@@ -239,8 +238,8 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
             if col_idx == 1:
                 fig.update_yaxes(
                     title_text=y_title_map[metric_name],
-                    title_font=dict(size=10),
-                    tickfont=dict(size=9),
+                    title_font=dict(size=18),
+                    tickfont=dict(size=16),
                     title_standoff=2,
                     exponentformat="power",
                     showexponent="all",
@@ -251,7 +250,7 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
             else:
                 fig.update_yaxes(
                     title_text="",
-                    tickfont=dict(size=9),
+                    tickfont=dict(size=16),
                     exponentformat="power",
                     showexponent="all",
                     type="log",
@@ -265,8 +264,8 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
                     ymax = max(positive_values)
                     if usecase_root == "linearroad":
                         if metric_name == "throughput":
-                            lower = ymin / 1.08
-                            upper = ymax * 1.1
+                            lower = ymin / 3.5
+                            upper = ymax * 4
                         elif metric_name == "latency":
                             lower = ymin / 1.2
                             upper = ymax * 1.2
@@ -278,8 +277,8 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
                             lower = ymin / 1.3
                             upper = ymax * 1.3
                         elif metric_name == "latency":
-                            lower = ymin / 1.1
-                            upper = ymax * 1.1
+                            lower = ymin / 2
+                            upper = ymax * 1.3
                         elif metric_name == "CPU":
                             lower = ymin / 1.01
                             upper = ymax * 1.01
@@ -300,7 +299,7 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
     #         fig.update_yaxes(range=yrange, row=row_idx, col=col_idx)
             
     for ann in fig.layout.annotations:
-        ann.font.size = 9
+        ann.font.size = 18
     
     for r in range(1, n_rows + 1):
         for c in range(1, n_cols + 1):
@@ -311,7 +310,7 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
                 mirror=True,
                 ticks="",
                 ticklen=2,
-                tickfont=dict(color="black", size=9),
+                tickfont=dict(color="black", size=16),
                 showgrid=False,
                 zeroline=False,
                 row=r,
@@ -325,14 +324,14 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
                 ticks="inside",
                 ticklen=2,
                 tickcolor="black",
-                tickfont=dict(color="black", size=9),
+                tickfont=dict(color="black", size=16),
                 showgrid=False,
                 zeroline=False,
                 row=r,
                 col=c,
             )
-    H = 500
-    W = 450
+    H = 700
+    W = 550
     fig.update_layout(
         height=H,
         width=W,
@@ -344,13 +343,14 @@ def plot_violin_baseline_pane(base_folder, usecase, duration, colors,
             yanchor="bottom",
             x=0.5,
             xanchor="center",
-            font=dict(size=9),
+            font=dict(size=16),
         ),
         margin=dict(t=20, l=20, r=10, b=10),
     )
 
     out_dir = os.path.join(base_folder, usecase)
     os.makedirs(out_dir, exist_ok=True)
+
     # fig.write_html(os.path.join(out_dir, html_path))
     fig.write_image(os.path.join(out_dir, pdf_path), format="pdf", width=W, height=H, scale=1)
     # fig.show()
