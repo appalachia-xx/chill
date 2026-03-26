@@ -1,7 +1,12 @@
 # chill
 
-This is a minimal readme which explains how to recreate graphs in the paper. Notice you might need to install dependencies (liebre, kafka) and also install python packages to create plots Input files available here:
-https://drive.google.com/drive/folders/11GumJqI7dgngr7tQvX0uGT47GLyke2GS?usp=sharing
+This is a minimal readme which explains how to recreate graphs in the paper. Notice you might need to install dependencies (liebre, kafka) and also install python packages to create plots.
+
+Input files available here:
+- Linear Road:
+  - https://drive.google.com/drive/folders/11GumJqI7dgngr7tQvX0uGT47GLyke2GS?usp=sharing
+- Synthetic:
+  - Generate tuples live during execution 
 
 1. get the metrics' values
 - Figure 3-4: run ./scripts/start_pane.sh
