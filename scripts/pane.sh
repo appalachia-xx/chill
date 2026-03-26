@@ -6,7 +6,8 @@ sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
-combo_mode=${6:-product}
+group_name=${6:-group1} # default run group1
+combo_mode=${7:-product} # default product
 
 base_folder="./data/output/${usecase}/${combo_mode}/${sort}/${policy}/${mode}"
 
@@ -22,13 +23,13 @@ elif [ "$usecase" == "synthetic" ]; then
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
-    exit 1　　
+    exit 1
 fi
 
 # global settings
-duration=(360000) # ms  
-watermark_interval=(200) # ms
-interval=(360000)
+# duration=(360000) # ms  
+watermark_interval=200 # ms
+interval=360000
 nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1 2 3 4 5) 
 
@@ -41,7 +42,7 @@ build_common_args() {
     local latenessMs
     local disorderProb
 
-    local common="-i ${input_file} -l ${duration} -t FIXEDRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval[0]}"
+    local common="-i ${input_file} -l ${duration} -t FIXEDRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval}"
 
     if [ "$sort" == "unsorted" ]; then
         maxSkewMs=1500; 
@@ -91,50 +92,54 @@ local combo_mode="$1"
     wss=$(IFS=, ; echo "${ws_list[*]}")
     pairs_arg=$(IFS=, ; echo "${pair_list[*]}")
 
+    # total duration = interval * number of (wa,ws) pairs in the group
+    local pair_count=${#pairs[@]}
+    local total_duration=$((interval * pair_count))
+
     # iterate over all combinations of values
-    for duration in "${duration[@]}"; do
-        for nanoSleep in "${nanoSleep_list[@]}"; do
-            for repetition in "${repetition_list[@]}"; do
-                if [ "$nanoSleep" -eq 0 ]; then
-                    rate="flowControl"
-                else
-                    rate=$((1000000000/nanoSleep))
-                fi
+    for nanoSleep in "${nanoSleep_list[@]}"; do
+        for repetition in "${repetition_list[@]}"; do
+            if [ "$nanoSleep" -eq 0 ]; then
+                rate="flowControl"
+            else
+                rate=$((1000000000/nanoSleep))
+            fi
 
-                local common_args
-                common_args=$(build_common_args "$nanoSleep" "$duration")
-                local id1="${duration}/${was}/${wss}/${agg}/${rate}/${repetition}"
-                local target_folder="${base_folder}/${id1}"
+            local common_args
+            common_args=$(build_common_args "$nanoSleep" "$total_duration")
+            local id1="${total_duration}/${was}/${wss}/${agg}/${rate}/${repetition}"
+            local target_folder="${base_folder}/${id1}"
 
-                if [ -d "$target_folder" ]; then
-                    echo "cleaning stats files"
-                    rm -rf "${target_folder:?}"/*
-                fi
-                # Create folder with id in base folder
-                mkdir -p "$target_folder"
+            if [ -d "$target_folder" ]; then
+                echo "cleaning stats files"
+                rm -rf "${target_folder:?}"/*
+            fi
+            # create folder with id in base folder
+            mkdir -p "$target_folder"
 
-                if [ "$mode" == "nopane" ]; then
-                    echo "invalid: pane mode with nolicy";
-                    exit 1
-                fi
+            if [ "$mode" == "nopane" ]; then
+                echo "invalid: pane mode with nolicy";
+                exit 1
+            fi
 
-                local args
-                if [ "$combo_mode" == "pair" ]; then
-                    args="-s ${target_folder} -pairs ${pairs_arg} -comboMode pair -policy ${policy} -e true -agg ${agg} ${common_args}"
-                else
-                    args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
-fi
-                local log_file="${target_folder}/output.log"
+            local args
+            if [ "$combo_mode" == "pair" ]; then
+                args="-s ${target_folder} -pairs ${pairs_arg} -comboMode pair -policy ${policy} -e true -agg ${agg} ${common_args}"
+            else
+                args="-s ${target_folder} -wa ${was} -ws ${wss} -policy ${policy} -e true -agg ${agg} ${common_args}"
+            fi
 
-                echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
+            local log_file="${target_folder}/output.log"
 
-                mvn exec:java -Dexec.mainClass="${main_class}" \
-                -Dexec.args="${args}" \
-                -Dlog4j2.configurationFile=log4j-silent.xml
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
-                # -Dexec.args="${args}" \
-                # -Dexec.redirectOutput=true >> "$log_file" 2>&1
-            done
+            echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
+            echo "pair_count=${pair_count}, interval=${interval}, total_duration=${total_duration}"
+
+            mvn exec:java -Dexec.mainClass="${main_class}" \
+            -Dexec.args="${args}" \
+            -Dlog4j2.configurationFile=log4j-silent.xml
+            # mvn exec:java -Dexec.mainClass="${main_class}" \
+            # -Dexec.args="${args}" \
+            # -Dexec.redirectOutput=true >> "$log_file" 2>&1
         done
     done
 }
@@ -142,7 +147,7 @@ fi
 # sw: no swich, every (wa,ws) runs for interval
 run_exp_sw() {
     local -a pairs=( "$@" )
-    local per_run_len="${interval[0]}"
+    local per_run_len="${interval}"
 
     for nanoSleep in "${nanoSleep_list[@]}"; do
         for repetition in "${repetition_list[@]}"; do
@@ -182,24 +187,54 @@ run_exp_sw() {
     done
 }
 
-# group1=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
+group1=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
 group2=("1,90")
 group3=("20,150")
 
-if [ "$mode" == "pane" ]; then
-    if [ "$combo_mode" == "pair" ]; then
-        # run_exp_pane pair "${group1[@]}"
-        run_exp_pane pair "${group2[@]}"
-        run_exp_pane pair "${group3[@]}"
+case "$group_name" in
+    group1)
+        selected_group=( "${group1[@]}" )
+        ;;
+    group2)
+        selected_group=( "${group2[@]}" )
+        ;;
+    group3)
+        selected_group=( "${group3[@]}" )
+        ;;
+    all)
+        ;;
+    *)
+        echo "invalid group_name: $group_name"
+        echo "valid groups: group1 | group2 | group3 | all"
+        exit 1
+        ;;
+esac
+
+if [ "$group_name" == "all" ]; then
+    if [ "$mode" == "pane" ]; then
+        if [ "$combo_mode" == "pair" ]; then
+            run_exp_pane pair "${group1[@]}"
+            run_exp_pane pair "${group2[@]}"
+            run_exp_pane pair "${group3[@]}"
+        else
+            run_exp_pane product "${group1[@]}"
+            run_exp_pane product "${group2[@]}"
+            run_exp_pane product "${group3[@]}"
+        fi
     else
-        # run_exp_pane product "${group1[@]}"
-        run_exp_pane product "${group2[@]}"
-        run_exp_pane product "${group3[@]}"
+        run_exp_sw "${group1[@]}"
+        run_exp_sw "${group2[@]}"
+        run_exp_sw "${group3[@]}"
     fi
 else
-    # run_exp_sw "${group1[@]}"
-    run_exp_sw "${group2[@]}"
-    run_exp_sw "${group3[@]}"
+    if [ "$mode" == "pane" ]; then
+        if [ "$combo_mode" == "pair" ]; then
+            run_exp_pane pair "${selected_group[@]}"
+        else
+            run_exp_pane product "${selected_group[@]}"
+        fi
+    else
+        run_exp_sw "${selected_group[@]}"
+    fi
 fi
-
 echo "all experiments are done"
