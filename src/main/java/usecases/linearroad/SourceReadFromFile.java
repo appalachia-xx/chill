@@ -17,7 +17,7 @@ import query.LiebreContext;
 
 
 public class SourceReadFromFile implements SourceFunction<TupleInput> {
-    private Logger logger = LogManager.getLogger();
+    public Logger logger = LogManager.getLogger();
 
     private final String path;
     private BufferedReader reader;

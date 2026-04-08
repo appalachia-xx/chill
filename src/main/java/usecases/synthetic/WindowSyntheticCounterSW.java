@@ -78,7 +78,6 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
         }
 
         long count = timestamps.stream().filter(ts -> ts >= winStart && ts < winEnd).count();
-
         if (count == 0) return null;
 
         return new SyntheticOutput(winStart, Long.parseLong(key), (int) count, latestStimulus);
@@ -90,7 +89,6 @@ public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput,
             String key = entry.getKey();
             List<Long> timestamps = entry.getValue();
 
-            // count how many timestamps fall into [paneStartTime, paneStartTime + WS)
             long count = timestamps.stream().filter(ts -> ts >= paneStartTime).count();
             if (count > 0) {
                 result.add(new SyntheticOutput(

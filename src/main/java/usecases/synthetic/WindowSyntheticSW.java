@@ -32,7 +32,6 @@ public class WindowSyntheticSW implements WoostTimeWindow<SyntheticInput, Synthe
         tuples = new LinkedList<>();
         tuplesSize = 0;
         squareSum = 0;
-        // lastAddedStimulus = -1;
     }
 
     @Override

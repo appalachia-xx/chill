@@ -114,10 +114,4 @@ public class WindowSyntheticCounterPane implements WoostTimeWindow<SyntheticInpu
         ", getLastAddedts=" + getLastAddedTs + 
         ", latestStimulus=" + latestStimulus + "]";
     }
-
-    // @Override
-    // public long getLastAddedStimulus() {
-    //     // TODO Auto-generated method stub
-    //     throw new UnsupportedOperationException("Unimplemented method 'getLastAddedStimulus'");
-    // }
 }

@@ -18,22 +18,27 @@ import query.LiebreContext;
 public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     public Logger logger = LogManager.getLogger();
 
-    private static final long IDLE_SLEEP = 1000;
     private final String path;
     private BufferedReader reader;
+
+    private static final long IDLE_SLEEP = 1000;
+    private InjectorType type;
+    private final long nanoSleep;
+    private final long watermarkInterval;
+    
     private volatile boolean done = false;
     private boolean enabled;
     // private Metric throughputMetric;
     private Metric injectionRateMetric;
 
     private Random r;
-    private InjectorType type;
+    
     private long firstInvocationTs = -1;
     private long firstTupleTs = -1;
     private long lastSendNano = 0;
-    private long nanoSleep;
+    
 
-    private long watermarkInterval;
+    
     private long lastEmittedWMTS = -1;
     private long maxEventTime = -1;
     private long tsOffset = 0;
@@ -119,13 +124,13 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
                 break;
         }
 
-        // // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
-        // if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
-        //     TupleInput watermark = TupleInput.newWatermark(maxEventTime);
-        //     lastEmittedWMTS = System.currentTimeMillis();
-        //     // logger.info("Source emitted watermark: " + watermark.getTimestamp());
-        //     return watermark; // not counted in the injectionrate
-        // }
+        // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
+        if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
+            SyntheticInput watermark = SyntheticInput.newWatermark(maxEventTime);
+            lastEmittedWMTS = System.currentTimeMillis();
+            // logger.info("Source emitted watermark: " + watermark.getTimestamp());
+            return watermark; // not counted in the injectionrate
+        }
         injectionRateMetric.record(1);
         return result;
     }

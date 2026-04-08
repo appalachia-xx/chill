@@ -44,7 +44,7 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     }
 
     public void add(SyntheticInput t) {
-        squareSum +=squaredValue(t);
+        squareSum += squaredValue(t);
         tupleSize += t.getSize();
         getLastAddedTs = t.getTimestamp();
     }
