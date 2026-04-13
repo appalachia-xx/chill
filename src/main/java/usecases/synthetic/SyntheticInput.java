@@ -16,6 +16,7 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
   private long key;
   public static final transient Pattern DELIMITER_PATTERN = Pattern.compile(",");
   private long value;
+  private long sourceEmitNS = -1L;
 
   public long getSize() {
     return 80;
@@ -148,4 +149,12 @@ public class SyntheticInput implements RichTuple, Serializable, WatermarkTuple {
   public boolean isWatermark() {
     return this.type == -1; // make the watermark's 'type' is -1
   }
+
+  // public void setSourceEmitNS (long ns) {
+  //   this.sourceEmitNS = ns;
+  // }
+
+  // public long getSourceEmitNS() {
+  //   return sourceEmitNS;
+  // }
 }

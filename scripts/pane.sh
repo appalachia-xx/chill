@@ -20,7 +20,8 @@ if [ "$usecase" == "linearroad" ]; then
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
     # input_file="live"
-    input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key15000.csv"
+    # input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key15000.csv"
+    input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key10000.csv"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -28,10 +29,10 @@ else
 fi
 
 # global settings
-# duration=(360000) # ms  
+# duration=(360000) # ms
 watermark_interval=200 # ms
-interval=30000
-nanoSleep_list=(100000) # rate: only flowControl
+interval=31000
+nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1) 
 
 build_common_args() {
@@ -43,7 +44,8 @@ build_common_args() {
     local latenessMs
     local disorderProb
 
-    local common="-i ${input_file} -l ${duration} -t FIXEDRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval}"
+    # local common="-i ${input_file} -l ${duration} -t FIXEDRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval}"
+    local common="-i ${input_file} -l ${duration} -t REALRATE -n ${nanoSleep} -watermark ${watermark_interval} -p ${interval}"
 
     if [ "$sort" == "unsorted" ]; then
         maxSkewMs=1500; 

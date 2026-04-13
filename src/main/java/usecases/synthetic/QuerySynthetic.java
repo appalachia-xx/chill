@@ -210,7 +210,7 @@ public class QuerySynthetic {
             s = q.addBaseSource("in", new SourceRandomLive(type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs, disorderProb));
             logger.debug("using SourceRandomLive -> watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs + ", disorderProb: " + disorderProb);
         } else {
-            s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval));
+            s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval, tsMills));
             logger.debug("using SourceReadFromFile -> inputFile: " + inputFile + ", watermarkInterval: " + watermarkInterval + ", tsMills: " + tsMills + ", outOfOrder: " + outOfOrder + ", maxSkewMs: " + maxSkewMs + ", allowedLateness: " + allowedLatenessMs);
         }
 

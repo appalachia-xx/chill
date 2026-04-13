@@ -38,10 +38,21 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     }
 
     public void slideTo(long ts) {
+        boolean hasStateToDelete = (squareSum != 0 || tupleSize != 0);
+        long paneDeleteStartNS = 0L;
+        if (hasStateToDelete) {
+            paneDeleteStartNS = System.nanoTime();
+        }
+
         currentPaneStart = ts;
         squareSum = 0;
         tupleSize = 0;
         getLastAddedTs = Long.MIN_VALUE;
+
+        if (hasStateToDelete) {
+            long paneDeleteEndNS = System.nanoTime();
+            OperatorCostProfiler.get().recordPaneDelete(paneDeleteEndNS - paneDeleteStartNS);
+        }
     }
 
     public void add(SyntheticInput t) {
@@ -63,8 +74,14 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
 
     public List<SyntheticOutput> getAggregatedResultPerKey(long paneStartTime, long stimulus) {
         if (squareSum == 0) return new ArrayList<>();
+
+        long paneAggregationStartNS = System.nanoTime();
+        long paneAggregationEndNS = System.nanoTime();
+        OperatorCostProfiler.get().recordPaneAggregation(paneAggregationEndNS - paneAggregationStartNS);
+
         List<SyntheticOutput> out = new ArrayList<>(1);
         out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), squareSum, stimulus));
+
         return out;
     }
 

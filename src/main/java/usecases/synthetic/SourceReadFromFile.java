@@ -26,10 +26,10 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     private InjectorType type;
     private final long nanoSleep;
     private final long watermarkInterval;
+    private final boolean tsMills;
     
     private volatile boolean done = false;
     private boolean enabled;
-    // private Metric throughputMetric;
     private Metric injectionRateMetric;
 
     private Random r;
@@ -38,15 +38,12 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     private long firstTupleTs = -1;
     private long lastSendNano = 0;
     
-
-    
     private long lastEmittedWMTS = -1;
     private long maxEventTime = -1;
     private long tsOffset = 0;
     private long rewindCount = 0;
-    // private long lastRoundMaxEventTime = -1;
 
-    public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval) {
+    public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
         Validate.notBlank(path, "path");
         this.path = path;
         injectionRateMetric = LiebreContext.userMetrics().newCountPerSecondMetric("injectionrate", "rate");
@@ -54,7 +51,11 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
         this.type = type;
         this.nanoSleep = nanoSleep;
         this.watermarkInterval = watermarkInterval;
-        logger.debug("watermarkInterval = " + watermarkInterval + ", injection rate: " + (nanoSleep > 0 ? (1000000000/nanoSleep) + " t/s": "MAX SPEED"));
+        this.tsMills = tsMills;
+        logger.debug(
+            "watermarkInterval = " + watermarkInterval + 
+            ", injection rate: " + (nanoSleep > 0 ? (1000000000/nanoSleep) + " t/s": "MAX SPEED") + 
+            ", injectiontype: " + type);
     }
 
     @Override
@@ -85,13 +86,6 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
         }
         // logger.debug("Source emitted tuple: " + result);
 
-        if (firstInvocationTs == -1) {
-            firstInvocationTs = System.currentTimeMillis();
-        }
-        if (firstTupleTs == -1) {
-            firstTupleTs = result.getTimestamp();
-        }
-
         switch (type) {
             case FIXEDRATE:
                 if (nanoSleep > 0) {
@@ -117,15 +111,28 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
                 // firstInvocationTs; system time when sending the tuple in the first place
                 // firstTupleTs: event ts for the first tuple
                 // result.getTimestamp(): event ts for the current tuple
-                while ((System.currentTimeMillis() - firstInvocationTs) < (result.getTimestamp()-firstTupleTs)*1000) {
-                    // busy wait
+                if (firstInvocationTs == -1) {
+                    firstInvocationTs = System.currentTimeMillis();
+                }
+                if (firstTupleTs == -1) {
+                    firstTupleTs = result.getTimestamp();
+                } else {
+                    long targetElapsedTime = tsMills ? (result.getTimestamp() - firstTupleTs) : (result.getTimestamp() - firstTupleTs) * 1000L;
+                    long actualElapsedTime = System.currentTimeMillis() - firstInvocationTs;
+                    long sleepTime = targetElapsedTime - actualElapsedTime;
+                    if (sleepTime > 0) {
+                        try {
+                            Thread.sleep(sleepTime);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
                 }
                 break;
             default:
                 break;
         }
 
-        long sendTupleStartNS = System.nanoTime();
         // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
         if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
             SyntheticInput watermark = SyntheticInput.newWatermark(maxEventTime);
@@ -133,11 +140,12 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             // logger.info("Source emitted watermark: " + watermark.getTimestamp());
             return watermark; // not counted in the injectionrate
         }
-        injectionRateMetric.record(1);
-        long sendTupleEndNS = System.nanoTime();
-        OperatorCostProfiler.get().recordTupleSending(sendTupleEndNS - sendTupleStartNS);
-        // logger.debug("OperatorCostProfiler.get().recordTupleSending: " + (sendTupleEndNS - sendTupleStartNS));
         
+        // long sendTupleStartNS = System.nanoTime();
+        injectionRateMetric.record(1);
+        // long sendTupleEndNS = System.nanoTime();
+        // OperatorCostProfiler.get().recordTupleSending(sendTupleEndNS - sendTupleStartNS);
+    
         return result;
     }
 
@@ -186,6 +194,7 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             throw new IllegalArgumentException(String.format("file not found: %s", path));
         }
         this.enabled = true;
+        this.lastEmittedWMTS = System.currentTimeMillis();
         injectionRateMetric.enable();
     }
 
