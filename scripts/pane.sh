@@ -30,7 +30,7 @@ fi
 # global settings
 # duration=(360000) # ms  
 watermark_interval=200 # ms
-interval=1000000
+interval=30000
 nanoSleep_list=(100000) # rate: only flowControl
 repetition_list=(1) 
 

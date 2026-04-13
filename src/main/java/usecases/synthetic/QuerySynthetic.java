@@ -25,6 +25,7 @@ import query.LiebreContext;
 import query.Query;
 
 import util.ChangeThreadLogger;
+import util.OperatorCostProfiler;
 import util.ThreadCPUMonitor;
 
 import woost.WoostAggregate;
@@ -200,6 +201,7 @@ public class QuerySynthetic {
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
+        OperatorCostProfiler.init(reportFolder + "/op_costs.csv");
         Query q = new Query();
         Source<SyntheticInput> s;
         boolean useLive = "live".equalsIgnoreCase(inputFile);
@@ -308,6 +310,7 @@ public class QuerySynthetic {
         ChangeThreadLogger.close();
         if (reconfigThread != null) reconfigThread.interrupt();
         threadCPUMonitor.stopMonitoring();
+        OperatorCostProfiler.closeProfiler();
         q.deActivate();
     }
 

@@ -14,6 +14,7 @@ import common.metrics.Metric;
 import common.util.Util;
 import component.source.SourceFunction;
 import query.LiebreContext;
+import util.OperatorCostProfiler;
 
 public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     public Logger logger = LogManager.getLogger();
@@ -124,6 +125,7 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
                 break;
         }
 
+        long sendTupleStartNS = System.nanoTime();
         // add watermark before returning the normal tuple if it reaches the 'watermarkInterval'
         if (System.currentTimeMillis() - lastEmittedWMTS >= watermarkInterval) {
             SyntheticInput watermark = SyntheticInput.newWatermark(maxEventTime);
@@ -132,6 +134,10 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
             return watermark; // not counted in the injectionrate
         }
         injectionRateMetric.record(1);
+        long sendTupleEndNS = System.nanoTime();
+        OperatorCostProfiler.get().recordTupleSending(sendTupleEndNS - sendTupleStartNS);
+        // logger.debug("OperatorCostProfiler.get().recordTupleSending: " + (sendTupleEndNS - sendTupleStartNS));
+        
         return result;
     }
 

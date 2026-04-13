@@ -20,6 +20,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import util.ChangeThreadLogger;
+import util.OperatorCostProfiler;
 import util.PaneCalculator;
 import util.WatermarkTuple;
 
@@ -282,12 +283,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                 // logger.debug("processing key: " + key + ", pane/window: " + pastPane);
                 
                 pastPane.setLatestStimulus(t.getStimulus());
-                paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
-                // assert pastPane.getLastAddedStimulus() != -1;
-                // paneAggregatedResult.addAll(
-                //     pastPane.getAggregatedResultPerKey(lastPaneStart, 
-                //         pastPane.getLastAddedStimulus()));
 
+                long paneAggregationStartNS = System.nanoTime();
+                paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
+                long paneAggregationEndNS = System.nanoTime();
+                OperatorCostProfiler.get().recordPaneAggregation(paneAggregationEndNS - paneAggregationStartNS);
+                // logger.debug("OperatorCostProfiler.get().recordPaneAggregation: " + (paneAggregationEndNS - paneAggregationStartNS));
+    
                 tuplesChange -= pastPane.getNumberOfTuples();
                 memoryChange -= pastPane.getSizeInBytes();
                 pastPane.slideTo(paneStartTime);
@@ -306,7 +308,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             paneIterCount++;
 
             for (String k: keysToRemove) {
+                long paneDeleteStartNS = System.nanoTime();
                 paneWindows.remove(k);
+                long paneDeleteEndNS = System.nanoTime();
+                OperatorCostProfiler.get().recordPaneDelete(paneDeleteEndNS - paneDeleteStartNS);
+                // logger.debug("OperatorCostProfiler.get().recordPaneDelete: " + (paneDeleteEndNS - paneDeleteStartNS));
             }
 
             panesActiveMetric.record(paneAggregatedResult.size());
@@ -367,9 +373,11 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                             } 
                         }
                     }
-    
+                    
+                    long paneMergeStartNS = System.nanoTime();
                     List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, watermarkEarliestLeftBoundary, t.getStimulus());
-                    // logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
+                    long paneMergeEndNS = System.nanoTime();
+                    // OperatorCostProfiler.get().recordPaneMerge(paneMergeEndNS - paneMergeStartNS);
                     logger.debug("watermark " + watermark + " triggered finalSlidingWinResult [" + watermarkEarliestLeftBoundary + "," + (watermarkEarliestLeftBoundary + currentWS) + "): ");
                     
                     Map<String, Object> discardedInfo = discardPanes(watermarkEarliestLeftBoundary + currentWA);
@@ -432,23 +440,16 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
                         }
                     }
                 }
-                // NavigableMap<Long, List<OUT>> panesView = globalPaneResults.subMap(earliestWinLeftBoundary, true, (earliestWinLeftBoundary + currentWS), false);
-                // for (List<OUT> paneResult: panesView.values()) {
-                //     if (paneResult != null) {
-                //         panesInWin.addAll(paneResult);
-                //     }
-                // }
 
                 long collectt1 = System.nanoTime();
                 collectNS += (collectt1 - collectt0);
                 collectCount++;
 
-                long merget0 = System.nanoTime();
-
+                long paneMergeStartNS = System.nanoTime();
                 List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
-                
-                long merget1 = System.nanoTime();
-                mergeNS += (merget1 - merget0);
+                long paneMergeEndNS = System.nanoTime();
+                // OperatorCostProfiler.get().recordPaneMerge(paneMergeEndNS - paneMergeStartNS);
+                mergeNS += (paneMergeEndNS - paneMergeStartNS);
                 mergeCount++;
 
                 // logger.debug("(sorted) tuple-triggered finalSlidingWinResult [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + finalSlidingWinResult);
@@ -487,12 +488,18 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
 
         String k = keyExtractor.getKey(t);
         if (!paneWindows.containsKey(k)) {
+            long paneCreationStartNS = System.nanoTime();
+
             WoostTimeWindow<IN, OUT> newPane = aggregateWindow.woostFactory();
             newPane.setKey(k);
             newPane.setInstanceNumber(instance);
             newPane.setParallelismDegree(parallelismDegree);
             newPane.slideTo(paneStartTime);
             paneWindows.put(k, newPane);
+            
+            long paneCreationEndNS = System.nanoTime();
+            OperatorCostProfiler.get().recordPaneCreation(paneCreationEndNS - paneCreationStartNS);
+            // logger.debug("OperatorCostProfiler.get().recordPaneCreation: " + (paneCreationEndNS - paneCreationStartNS));
 
             windowsChange++;
             totalPaneWindows++;
@@ -501,7 +508,13 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
         // logger.debug("(adding the tuple) windowsChange: " + windowsChange);
 
         memoryChange -= paneWindows.get(k).getSizeInBytes();
+
+        long paneUpdateStartNS = System.nanoTime();
         paneWindows.get(k).add(t);
+        long paneUpdateEndNS = System.nanoTime();
+        OperatorCostProfiler.get().recordPaneUpdate(paneUpdateEndNS - paneUpdateStartNS);
+        // logger.debug("OperatorCostProfiler.get().recordPaneUpdate: " + (paneUpdateEndNS - paneUpdateStartNS));
+
         memoryChange += paneWindows.get(k).getSizeInBytes(); // memory changes caused by adding the tuple
         totalMemory += paneWindows.get(k).getSizeInBytes();
         tuplesChange++;

@@ -10,6 +10,7 @@ import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
 import component.operator.in1.aggregate.TimeWindowAddSlide;
+import util.OperatorCostProfiler;
 import woost.WoostTimeWindow;
 
 public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, SyntheticOutput>, Serializable{
@@ -68,15 +69,32 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
     }
 
     public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
+        long mergePanePerKeyStartNS = System.nanoTime();
+
         Map<String, Long> sumByKey = new HashMap<>();
+        long countAfterKeyExist = 0L;
+
         for (SyntheticOutput pane: panes) {
             String key = pane.getKey();
             long value = pane.getValue();
+            if(sumByKey.containsKey(key)) {
+                countAfterKeyExist++;
+            }
             sumByKey.put(key, sumByKey.getOrDefault(key, 0L) + value);
         }
         List<SyntheticOutput> merged = new ArrayList<>();
         for (Map.Entry<String, Long> entry: sumByKey.entrySet()) {
             merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+        }
+
+        long mergePanePerKeyEndNS = System.nanoTime();
+        OperatorCostProfiler.get().recordPaneMerge(mergePanePerKeyEndNS - mergePanePerKeyStartNS);
+        // cost per existed key merge unit
+        if (countAfterKeyExist > 0) {
+            long perKeyExistNS = (mergePanePerKeyEndNS - mergePanePerKeyStartNS) / countAfterKeyExist;
+            for (long i = 0; i < countAfterKeyExist; i++) {
+                OperatorCostProfiler.get().recordPaneMergePerKey(perKeyExistNS);
+            }
         }
         return merged;
     }
