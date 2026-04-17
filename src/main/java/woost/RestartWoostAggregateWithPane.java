@@ -491,8 +491,6 @@ public class RestartWoostAggregateWithPane<IN extends RichTuple, OUT extends Ric
             totalPaneWindows++;
             windowsTotalMetric.record(1);
         }
-        // logger.debug("(adding the tuple) windowsChange: " + windowsChange);
-
         memoryChange -= paneWindows.get(k).getSizeInBytes();
 
         boolean firstKeyInThisPane = newPane.isEmpty();

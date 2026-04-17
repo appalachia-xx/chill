@@ -31,7 +31,7 @@ fi
 # global settings
 # duration=(360000) # ms
 watermark_interval=200 # ms
-interval=31000
+interval=1000000
 nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1) 
 
@@ -137,12 +137,12 @@ local combo_mode="$1"
             echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
             echo "pair_count=${pair_count}, interval=${interval}, total_duration=${total_duration}"
 
-            # mvn exec:java -Dexec.mainClass="${main_class}" \
-            # -Dexec.args="${args}" \
-            # -Dlog4j2.configurationFile=log4j-silent.xml
             mvn exec:java -Dexec.mainClass="${main_class}" \
             -Dexec.args="${args}" \
-            -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            -Dlog4j2.configurationFile=log4j-silent.xml
+            # mvn exec:java -Dexec.mainClass="${main_class}" \
+            # -Dexec.args="${args}" \
+            # -Dexec.redirectOutput=true >> "$log_file" 2>&1
         done
     done
 }
