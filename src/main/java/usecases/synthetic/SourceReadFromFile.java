@@ -42,6 +42,7 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
     private long maxEventTime = -1;
     private long tsOffset = 0;
     private long rewindCount = 0;
+    private long baseTS = -1;
 
     public SourceReadFromFile(String path, InjectorType type, long nanoSleep, long watermarkInterval, boolean tsMills) {
         Validate.notBlank(path, "path");
@@ -76,6 +77,9 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
         SyntheticInput result = SyntheticInput.fromReading(t);
         if (result == null) {
             return null;
+        }
+        if (baseTS == -1) {
+            baseTS = result.getTimestamp();
         }
         // apply tsOffset
         result.setTimestamp(result.getTimestamp() + tsOffset);
@@ -159,20 +163,27 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
         String nextLine = null;
         try {
             nextLine = reader.readLine();
-            // logger.debug("read the next line from file: " + nextLine);
             if (nextLine == null) {
-                // only suitable for the FIXEDRATE
                 rewindCount++;
                 logger.warn("end of the file reached, rewinding to the beginning, rewindCount = " + rewindCount);
                 
-                long offsetToAdd = maxEventTime - tsOffset + 1;
-                tsOffset += offsetToAdd;
-                logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffset);
-
+                // long offsetToAdd = maxEventTime - tsOffset + 1;
+                // tsOffset += offsetToAdd;
+                // logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffset);
+                tsOffset = (maxEventTime + 1) - baseTS;
+                logger.debug("baseTS: " + baseTS + ", tsOffset upated to " + tsOffset);
                 reader.close(); // close old BufferdReader
 
                 reader = new BufferedReader(new FileReader(path)); // reopen the file
                 nextLine = reader.readLine(); // re-read the first line
+                // reset pacing baseline after rewind
+                if (type == InjectorType.REALRATE) {
+                    firstInvocationTs = -1;
+                    firstTupleTs = -1;
+                }
+                if (type == InjectorType.FIXEDRATE) {
+                    lastSendNano = 0;
+                }
             }
         } catch (IOException e) {
             logger.warn("text source failed to read", e);

@@ -44,8 +44,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
     private long rewindCount = 0;
 
     // for REALRATE
-    private long firstInvocationTSMs = -1;
+    private long firstInvocationTS = -1;
     private long firstEventTS = -1;
+    private long baseTS = -1;
 
     // unsorted control
     private final boolean outOfOrder; // enable out of order event time ts
@@ -105,6 +106,9 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         if (result == null) {
             return null;
         }
+        if (baseTS == -1) {
+            baseTS = result.getTimestamp();
+        }
         // apply tsOffset
         result.setTimestamp(result.getTimestamp() + tsOffset);
 
@@ -136,17 +140,22 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
                 }
                 break;
             case REALRATE:
-                long currentEventTS = tsMills ? System.currentTimeMillis(): (System.currentTimeMillis() / 1000L);
-                if (firstInvocationTSMs == -1) {
-                    firstInvocationTSMs = System.currentTimeMillis();
+                if (firstInvocationTS == -1) {
+                    firstInvocationTS = System.currentTimeMillis();
                 }
                 if (firstEventTS == -1) {
-                    firstEventTS = currentEventTS;
-                }
-
-                // busy wait until walclock time elasped >= eventtime elapsed
-                while ((System.currentTimeMillis() - firstInvocationTSMs) < ((currentEventTS - firstEventTS) * (tsMills ? 1L : 1000L))) {
-                    // busy wait
+                    firstEventTS = result.getTimestamp();
+                } else {
+                    long targetElapsedTime = tsMills ? (result.getTimestamp() - firstEventTS) : (result.getTimestamp() - firstEventTS) * 1000L;
+                    long actualElapsedTime = System.currentTimeMillis() - firstInvocationTS;
+                    long sleepTime = targetElapsedTime - actualElapsedTime;
+                    if (sleepTime > 0) {
+                        try {
+                            Thread.sleep(sleepTime);
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
                 }
                 break;
             default:
@@ -178,7 +187,6 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             maxBaseEventTime = baseTS;
         }
         long ts = baseTS;
-        // logger.debug("tuple's ts: " + ts);
         result.setTimestamp(ts); // write back the final ts
 
         // update the maxEventTime again (for the watermark)
@@ -200,20 +208,28 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
         String nextLine = null;
         try {
             nextLine = reader.readLine();
-            // logger.debug("read line from file: " + nextLine);
             if (nextLine == null) {
                 // only suitable for the FIXEDRATE
                 rewindCount++;
                 logger.warn("end of the file reached, rewinding to the beginning, rewindCount = " + rewindCount);
 
-                long offsetToAdd = maxEventTime - tsOffset + 1;
-                tsOffset += offsetToAdd;
-                logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffset);
-
+                // long offsetToAdd = maxEventTime - tsOffset + 1;
+                // tsOffset += offsetToAdd;
+                // logger.debug("offsetToAdd: " + offsetToAdd + ", tsOffset updated to: " + tsOffset);
+                tsOffset = (maxEventTime + 1) - baseTS;
+                logger.debug("baseTS: " + baseTS + ", tsOffset updated to " + tsOffset);
                 reader.close(); // close old BufferdReader
 
                 reader = new BufferedReader(new FileReader(path)); // reopen the file
                 nextLine = reader.readLine(); // re-read the first line
+                // reset pacing baseline after rewind
+                if (type == InjectorType.REALRATE) {
+                    firstInvocationTS = -1;
+                    firstEventTS = -1;
+                }
+                if (type == InjectorType.FIXEDRATE) {
+                    lastSendNano = 0;
+                }
             }
         } catch (IOException e) {
             logger.warn("text Source failed to read", e);
@@ -236,6 +252,7 @@ public class SourceReadFromFile implements SourceFunction<TupleInput> {
             throw new IllegalArgumentException(String.format("file not found: %s", path));
         }
         this.enabled = true;
+        this.lastEmittedWMWallClockTS = System.currentTimeMillis();
         injectionRateMetric.enable();
     }
 

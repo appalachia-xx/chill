@@ -6,7 +6,7 @@ sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
-group_name=${6:-group1} # default run group1
+selection=${6:-all} # default run all the (wa,ws)
 combo_mode=${7:-product} # default product
 
 base_folder="./data/output/${usecase}/${combo_mode}/${sort}/${policy}/${mode}"
@@ -31,7 +31,7 @@ fi
 # global settings
 # duration=(360000) # ms
 watermark_interval=200 # ms
-interval=1000000
+interval=950000
 nanoSleep_list=(0) # rate: only flowControl
 repetition_list=(1) 
 
@@ -137,12 +137,12 @@ local combo_mode="$1"
             echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
             echo "pair_count=${pair_count}, interval=${interval}, total_duration=${total_duration}"
 
-            mvn exec:java -Dexec.mainClass="${main_class}" \
-            -Dexec.args="${args}" \
-            -Dlog4j2.configurationFile=log4j-silent.xml
             # mvn exec:java -Dexec.mainClass="${main_class}" \
             # -Dexec.args="${args}" \
-            # -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            # -Dlog4j2.configurationFile=log4j-silent.xml
+            mvn exec:java -Dexec.mainClass="${main_class}" \
+            -Dexec.args="${args}" \
+            -Dexec.redirectOutput=true >> "$log_file" 2>&1
         done
     done
 }
@@ -190,54 +190,35 @@ run_exp_sw() {
     done
 }
 
-group1=("2,600" "2,750" "2,900" "4,600" "4,750" "4,900" "6,600" "6,750" "6,900")
-group2=("1,90")
-group3=("20,150")
+all_pairs=("2,600" "2,750" "2,900" "4,600" "4,750" "4,900" "6,600" "6,750" "6,900")
+selelected_group=()
 
-case "$group_name" in
-    group1)
-        selected_group=( "${group1[@]}" )
-        ;;
-    group2)
-        selected_group=( "${group2[@]}" )
-        ;;
-    group3)
-        selected_group=( "${group3[@]}" )
-        ;;
-    all)
-        ;;
-    *)
-        echo "invalid group_name: $group_name"
-        echo "valid groups: group1 | group2 | group3 | all"
-        exit 1
-        ;;
-esac
-
-if [ "$group_name" == "all" ]; then
-    if [ "$mode" == "pane" ]; then
-        if [ "$combo_mode" == "pair" ]; then
-            run_exp_pane pair "${group1[@]}"
-            run_exp_pane pair "${group2[@]}"
-            run_exp_pane pair "${group3[@]}"
-        else
-            run_exp_pane product "${group1[@]}"
-            run_exp_pane product "${group2[@]}"
-            run_exp_pane product "${group3[@]}"
-        fi
-    else
-        run_exp_sw "${group1[@]}"
-        run_exp_sw "${group2[@]}"
-        run_exp_sw "${group3[@]}"
-    fi
+if [ "$selection" == "all" ]; then
+    selected_group=( "${all_pairs[@]}" )
 else
-    if [ "$mode" == "pane" ]; then
-        if [ "$combo_mode" == "pair" ]; then
-            run_exp_pane pair "${selected_group[@]}"
-        else
-            run_exp_pane product "${selected_group[@]}"
+    # check if selection is in all_pairs
+    found=false
+    for p in "${all_pairs[@]}"; do
+        if [ "$p" == "$selection" ]; then
+            selected_group=( "$selection" )
+            found=true
+            break
         fi
-    else
-        run_exp_sw "${selected_group[@]}"
+    done
+    if [ "$found" = false ]; then 
+        echo "invalid selection: $selection"
+        exit 1
     fi
 fi
+
+if [ "$mode" == "pane" ]; then
+    if [ "$combo_mode" == "pair" ]; then
+        run_exp_pane pair "${selected_group[@]}"
+    else
+        run_exp_pane product "${selected_group[@]}"
+    fi
+else
+    run_exp_sw "${selected_group[@]}"
+fi
+
 echo "all experiments are done"

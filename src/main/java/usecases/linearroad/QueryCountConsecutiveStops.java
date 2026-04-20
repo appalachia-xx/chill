@@ -25,6 +25,7 @@ import query.LiebreContext;
 import query.Query;
 
 import util.ChangeThreadLogger;
+import util.OperatorCostProfiler;
 import util.ThreadCPUMonitor;
 
 import woost.WoostAggregate;
@@ -199,6 +200,7 @@ public class QueryCountConsecutiveStops {
         // set metrics before any operators are added
         LiebreContext.setUserMetrics(Metrics.file(reportFolder));
 
+        OperatorCostProfiler.init(reportFolder + "/op_costs.csv");
         Query q = new Query();
         
         Source<TupleInput> s = q.addBaseSource("in", new SourceReadFromFile(inputFile, type, nanoSleep, watermarkInterval, tsMills, outOfOrder, maxSkewMs, allowedLatenessMs, disorderProb));
