@@ -1,0 +1,4 @@
+1774361486457,QuerySynthetic-init,20000,90000,usecases.synthetic.QuerySynthetic.main()
+1774361486461,Strict-init,20000,90000,usecases.synthetic.QuerySynthetic.main()
+1774361706468,Restrict-switchRequested, t1: 1774361706468,1000,90000,Thread-2
+1774361706468,QuerySynthetic-supportedWindowParams, 2 (wa,ws) combinations: (20,90) (1,90),20000,90000,usecases.synthetic.QuerySynthetic.main()

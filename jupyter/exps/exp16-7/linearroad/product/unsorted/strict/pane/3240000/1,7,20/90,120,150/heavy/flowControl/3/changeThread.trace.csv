@@ -1,0 +1,34 @@
+1774312405884,QueryCountConsecutiveStops-init,1,90,usecases.linearroad.QueryCountConsecutiveStops.main()
+1774312405888,Strict-init,1,90,usecases.linearroad.QueryCountConsecutiveStops.main()
+1774312765898,Restrict-switchRequested, t1: 1774312765898,1,120,Thread-2
+1774312766100,Restrict-switchApplied, reconfigurationt2: 1774312766100, reconfiguration time: 202, switchoverEventtime: 92177,1,120,agg
+1774312766124,Restart-convergeStart, firsPaneStartAfterSwitch: 92026,1,120,agg
+1774312766124,Restrict-converged, convergedTime: 24, firsPaneStartAfterSwitch: 92026, paneEnd: 92178,1,120,agg
+1774313125899,Restrict-switchRequested, t1: 1774313125899,1,150,Thread-2
+1774313125918,Restrict-switchApplied, reconfigurationt2: 1774313125918, reconfiguration time: 19, switchoverEventtime: 94498,1,150,agg
+1774313125935,Restart-convergeStart, firsPaneStartAfterSwitch: 94347,1,150,agg
+1774313125935,Restrict-converged, convergedTime: 17, firsPaneStartAfterSwitch: 94347, paneEnd: 94499,1,150,agg
+1774313485899,Restrict-switchRequested, t1: 1774313485899,7,90,Thread-2
+1774313487301,Restrict-switchApplied, reconfigurationt2: 1774313487301, reconfiguration time: 1402, switchoverEventtime: 96584,7,90,agg
+1774313487302,Restart-convergeStart, firsPaneStartAfterSwitch: 96433,7,90,agg
+1774313487302,Restrict-converged, convergedTime: 1, firsPaneStartAfterSwitch: 96433, paneEnd: 96584,7,90,agg
+1774313845900,Restrict-switchRequested, t1: 1774313845900,7,120,Thread-2
+1774313845900,Restrict-switchApplied, reconfigurationt2: 1774313845900, reconfiguration time: 0, switchoverEventtime: 284550,7,120,agg
+1774313845905,Restart-convergeStart, firsPaneStartAfterSwitch: 284386,7,120,agg
+1774313845905,Restrict-converged, convergedTime: 5, firsPaneStartAfterSwitch: 284386, paneEnd: 284551,7,120,agg
+1774314205900,Restrict-switchApplied, reconfigurationt2: 1774314205900, reconfiguration time: 0, switchoverEventtime: 284550,7,150,agg
+1774314205900,Restrict-switchRequested, t1: 1774314205900,7,150,Thread-2
+1774314205901,Restart-convergeStart, firsPaneStartAfterSwitch: 284550,7,150,agg
+1774314205901,Restrict-converged, convergedTime: 1, firsPaneStartAfterSwitch: 284550, paneEnd: 384249,7,150,agg
+1774314565901,Restrict-switchRequested, t1: 1774314565901,20,90,Thread-2
+1774314565939,Restrict-switchApplied, reconfigurationt2: 1774314565939, reconfiguration time: 38, switchoverEventtime: 482779,20,90,agg
+1774314565941,Restart-convergeStart, firsPaneStartAfterSwitch: 482623,20,90,agg
+1774314565941,Restrict-converged, convergedTime: 2, firsPaneStartAfterSwitch: 482623, paneEnd: 482779,20,90,agg
+1774314925901,Restrict-switchApplied, reconfigurationt2: 1774314925901, reconfiguration time: 0, switchoverEventtime: 587997,20,120,agg
+1774314925901,Restrict-switchRequested, t1: 1774314925901,20,120,Thread-2
+1774314925901,Restart-convergeStart, firsPaneStartAfterSwitch: 587821,20,120,agg
+1774314925901,Restrict-converged, convergedTime: 0, firsPaneStartAfterSwitch: 587821, paneEnd: 587994,20,120,agg
+1774315285901,Restrict-switchApplied, reconfigurationt2: 1774315285901, reconfiguration time: 0, switchoverEventtime: 781576,20,150,agg
+1774315285901,Restrict-switchRequested, t1: 1774315285901,20,150,Thread-2
+1774315285902,Restart-convergeStart, firsPaneStartAfterSwitch: 781411,20,150,agg
+1774315285902,Restrict-converged, convergedTime: 1, firsPaneStartAfterSwitch: 781411, paneEnd: 781574,20,150,agg

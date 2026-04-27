@@ -1,0 +1,36 @@
+1774250784761,QuerySynthetic-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774250784765,Strict-init,1000,90000,usecases.synthetic.QuerySynthetic.main()
+1774251144772,Restrict-switchRequested, t1: 1774251144772,1000,120000,Thread-2
+1774251145787,Restrict-switchApplied, reconfigurationt2: 1774251145787, reconfiguration time: 1015, switchoverEventtime: 1774251147000,1000,120000,agg
+1774251146536,Restart-convergeStart, firsPaneStartAfterSwitch: 1774250996000,1000,120000,agg
+1774251146537,Restrict-converged, convergedTime: 750, firsPaneStartAfterSwitch: 1774250996000, paneEnd: 1774251148000,1000,120000,agg
+1774251504773,Restrict-switchRequested, t1: 1774251504773,1000,150000,Thread-2
+1774251505083,Restrict-switchApplied, reconfigurationt2: 1774251505083, reconfiguration time: 310, switchoverEventtime: 1774251506000,1000,150000,agg
+1774251505539,Restart-convergeStart, firsPaneStartAfterSwitch: 1774251355000,1000,150000,agg
+1774251505539,Restrict-converged, convergedTime: 456, firsPaneStartAfterSwitch: 1774251355000, paneEnd: 1774251507000,1000,150000,agg
+1774251864773,Restrict-switchRequested, t1: 1774251864773,7000,90000,Thread-2
+1774251864841,Restrict-switchApplied, reconfigurationt2: 1774251864841, reconfiguration time: 68, switchoverEventtime: 1774251866000,7000,90000,agg
+1774251864874,Restart-convergeStart, firsPaneStartAfterSwitch: 1774251715000,7000,90000,agg
+1774251864874,Restrict-converged, convergedTime: 33, firsPaneStartAfterSwitch: 1774251715000, paneEnd: 1774251866000,7000,90000,agg
+1774252224774,Restrict-switchRequested, t1: 1774252224774,7000,120000,Thread-2
+1774252224774,Restrict-switchApplied, reconfigurationt2: 1774252224774, reconfiguration time: 0, switchoverEventtime: 1774252227000,7000,120000,agg
+1774252224799,Restart-convergeStart, firsPaneStartAfterSwitch: 1774252071000,7000,120000,agg
+1774252224800,Restrict-converged, convergedTime: 25, firsPaneStartAfterSwitch: 1774252071000, paneEnd: 1774252224000,7000,120000,agg
+1774252584774,Restrict-switchRequested, t1: 1774252584774,7000,150000,Thread-2
+1774252585513,Restrict-switchApplied, reconfigurationt2: 1774252585513, reconfiguration time: 739, switchoverEventtime: 1774252587000,7000,150000,agg
+1774252585552,Restart-convergeStart, firsPaneStartAfterSwitch: 1774252430000,7000,150000,agg
+1774252585552,Restrict-converged, convergedTime: 39, firsPaneStartAfterSwitch: 1774252430000, paneEnd: 1774252587000,7000,150000,agg
+1774252944774,Restrict-switchApplied, reconfigurationt2: 1774252944774, reconfiguration time: 0, switchoverEventtime: 1774252947000,20000,90000,agg
+1774252944774,Restrict-switchRequested, t1: 1774252944774,20000,90000,Thread-2
+1774252944799,Restart-convergeStart, firsPaneStartAfterSwitch: 1774252789000,20000,90000,agg
+1774252944799,Restrict-converged, convergedTime: 25, firsPaneStartAfterSwitch: 1774252789000, paneEnd: 1774252944000,20000,90000,agg
+1774253304775,Restrict-switchApplied, reconfigurationt2: 1774253304775, reconfiguration time: 0, switchoverEventtime: 1774253307000,20000,120000,agg
+1774253304775,Restrict-switchRequested, t1: 1774253304775,20000,120000,Thread-2
+1774253304800,Restart-convergeStart, firsPaneStartAfterSwitch: 1774253141000,20000,120000,agg
+1774253304800,Restrict-converged, convergedTime: 25, firsPaneStartAfterSwitch: 1774253141000, paneEnd: 1774253305000,20000,120000,agg
+1774253664775,Restrict-switchApplied, reconfigurationt2: 1774253664775, reconfiguration time: 0, switchoverEventtime: 1774253667000,20000,150000,agg
+1774253664775,Restrict-switchRequested, t1: 1774253664775,20000,150000,Thread-2
+1774253664801,Restart-convergeStart, firsPaneStartAfterSwitch: 1774253511000,20000,150000,agg
+1774253664801,Restrict-converged, convergedTime: 26, firsPaneStartAfterSwitch: 1774253511000, paneEnd: 1774253665000,20000,150000,agg
+1774254024807,Restrict-switchRequested, t1: 1774254024807,1000,90000,Thread-2
+1774254024807,QuerySynthetic-supportedWindowParams, 9 (wa,ws) combinations: (1,90) (1,120) (1,150) (7,90) (7,120) (7,150) (20,90) (20,120) (20,150),1000,90000,usecases.synthetic.QuerySynthetic.main()

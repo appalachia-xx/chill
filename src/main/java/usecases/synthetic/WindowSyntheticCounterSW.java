@@ -1,0 +1,153 @@
+package usecases.synthetic;
+
+import java.io.Serializable;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+
+import component.operator.in1.aggregate.TimeWindowAddSlide;
+import woost.WoostTimeWindow;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+public class WindowSyntheticCounterSW implements WoostTimeWindow<SyntheticInput, SyntheticOutput>, Serializable {
+    public Logger logger = LogManager.getLogger();
+
+    Map<String, List<Long>> keyCounts = new HashMap<>(); // save all ts for each key
+    long currentWinLeftBoundary;
+    String key;
+    long getLastAddedTs;
+    // for the latency
+    transient long latestStimulus;
+
+    long tupleSize = 0;
+
+    public TimeWindowAddSlide<SyntheticInput, SyntheticOutput> factory() {
+        return new WindowSyntheticCounterSW();
+    }
+    
+    public WoostTimeWindow woostFactory() {
+        return new WindowSyntheticCounterSW();
+    }
+
+    public boolean isEmpty() {
+        return keyCounts.isEmpty();
+    }
+
+    public void slideTo (long ts) {
+        currentWinLeftBoundary = ts;
+        for (Iterator<Map.Entry<String, List<Long>>> it = keyCounts.entrySet().iterator(); it.hasNext(); ) {
+            Map.Entry<String, List<Long>> entry = it.next();
+            List<Long> timestamps = entry.getValue();
+
+            int beforeSize = timestamps.size();
+            entry.getValue().removeIf(t -> t < currentWinLeftBoundary);
+            int afterSize = timestamps.size();
+            tupleSize -= (beforeSize - afterSize) * 24L;
+
+            if (entry.getValue().isEmpty()) {
+                it.remove(); // remove the key if no valid timestamps (values) left
+            }
+        }
+    }
+
+    public void add (SyntheticInput t) {
+        String k = t.getKey();
+        List<Long> list = keyCounts.get(k);
+        if (list == null) {
+            list = new LinkedList<>();
+            keyCounts.put(k, list);
+        }
+        list.add(t.getTimestamp());
+        tupleSize += 24L;
+        getLastAddedTs = t.getTimestamp();
+    }
+
+    public SyntheticOutput getAggregatedResult() {
+        return getAggregatedResult(currentWinLeftBoundary, Long.MAX_VALUE);
+    }
+
+    public SyntheticOutput getAggregatedResult(long winStart, long winEnd) {
+        List<Long> timestamps = keyCounts.get(key);
+        if (timestamps == null || timestamps.isEmpty()) {
+            return null;
+        }
+
+        long count = timestamps.stream().filter(ts -> ts >= winStart && ts < winEnd).count();
+        if (count == 0) return null;
+
+        return new SyntheticOutput(winStart, Long.parseLong(key), (int) count, latestStimulus);
+    }
+
+    public List<SyntheticOutput> getAggregatedResultPerKey (long paneStartTime, long stimulus) {
+        List<SyntheticOutput> result = new ArrayList<>();
+        for (Map.Entry<String, List<Long>> entry: keyCounts.entrySet()) {
+            String key = entry.getKey();
+            List<Long> timestamps = entry.getValue();
+
+            long count = timestamps.stream().filter(ts -> ts >= paneStartTime).count();
+            if (count > 0) {
+                result.add(new SyntheticOutput(
+                    paneStartTime,
+                    Long.parseLong(key),
+                    (int) count,
+                    stimulus));
+            }
+        }
+        return result;
+    }
+
+    public List<SyntheticOutput> mergeSlidingWin(List<SyntheticOutput> panes, long winStart, long stimulus) {
+        Map<String, Long> keyToCount = new HashMap<>();
+        for (SyntheticOutput pane: panes) {
+            String key = pane.getKey();
+            long count = pane.getValue();
+            keyToCount.put(key, keyToCount.getOrDefault(key, 0L) + count);
+        }
+
+        List<SyntheticOutput> merged = new ArrayList<>();
+        for (Map.Entry<String, Long> entry: keyToCount.entrySet()) {
+            merged.add(new SyntheticOutput(winStart, Long.parseLong(entry.getKey()), entry.getValue(), stimulus));
+        }
+        return merged;
+    }
+
+    public Map<String, List<Long>> getKeyCounts() {
+        return keyCounts;
+    }
+
+    public void setKey(String key) {
+        this.key = key;
+    }
+
+    public void setInstanceNumber(int n) {}
+
+    public void setParallelismDegree(int d) {}
+
+    public int getNumberOfTuples() {
+        return keyCounts.values().stream().mapToInt(List::size).sum();
+    }
+
+    public long getSizeInBytes() {
+        return 88 + tupleSize;
+    }
+
+    public void setLatestStimulus (long stimulus) {
+        this.latestStimulus = stimulus;
+    }
+
+    public long getLastAddedTs() {
+        return getLastAddedTs;
+    }
+
+    public String toString() {
+        return "WindowSyntheticCounterSW [keyCounts=" + keyCounts + 
+        ", currentWinLwftBoundary=" + currentWinLeftBoundary + 
+        ", getLastAddedts=" + getLastAddedTs + 
+        ", latestStimulus=" + latestStimulus + "]";
+    }
+}

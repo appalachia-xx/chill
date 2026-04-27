@@ -1,0 +1,3 @@
+1774327420358,QueryCountConsecutiveStops-init,20,90,usecases.linearroad.QueryCountConsecutiveStops.main()
+1774327420362,Restart-init,20,90,usecases.linearroad.QueryCountConsecutiveStops.main()
+1774327640369,Restart-switchRequested, t1: 1774327640369, switchoverEventtime: 188269,20,110,Thread-2

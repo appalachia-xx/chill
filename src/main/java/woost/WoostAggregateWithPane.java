@@ -1,0 +1,250 @@
+package woost;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Iterator;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.Map.Entry;
+import java.util.Queue;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentSkipListMap;
+
+import common.metrics.Metric;
+import common.metrics.TimeMetric;
+import common.tuple.RichTuple;
+import component.operator.in1.aggregate.BaseKeyExtractor;
+import component.operator.in1.aggregate.TimeAggregate;
+import query.LiebreContext;
+
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
+
+import util.ChangeThreadLogger;
+// import util.RestartPanePatternGenerator;
+import util.PaneSizeGenerator;
+// import util.RestartPanePatternGenerator;
+import util.WatermarkTuple;
+
+@SuppressWarnings("unchecked")
+public class WoostAggregateWithPane<IN extends RichTuple, OUT extends RichTuple> extends TimeAggregate<IN, OUT> {
+
+    private WoostTimeWindow<IN, OUT> aggregateWindow;
+    private final ConcurrentHashMap<String, WoostTimeWindow<IN, OUT>> paneWindows = new ConcurrentHashMap<>();
+    private final ConcurrentSkipListMap<Long, List<OUT>> globalPaneResults= new ConcurrentSkipListMap<>();
+    private Queue<List<OUT>> winResultBuffer = new LinkedList<>();
+    private Map<Long, List<Long>> paneTimeStampsMap = new HashMap<>();
+
+    private long earliestWinLeftBoundary = -1;
+    private long lastPaneStart = -1;
+    private long watermarkEarliestWinLeftBoundary = -1;
+    private long lastCleanupThreshold = -1;
+
+    private long totalMemory = 0;
+    private long totalPaneWindows = 0;
+    // private long totalPaneWindowsRemoved = 0;
+    private long totalTuples = 0;
+
+    private Metric throughputMetric;
+    private Metric windowsChangeMetric;
+    private Metric windowsTotalMetric;
+    private Metric tuplesMetric;
+    private Metric memoryMetric;
+    private Metric maxEventTimeMetric;
+
+    private volatile long currentWS;
+    private volatile long currentWA;
+    // private volatile boolean switchTriggered = false;
+    private final PaneSizeGenerator paneSizeGenerator;
+
+    public Logger logger = LogManager.getLogger();
+    
+    public WoostAggregateWithPane(
+            String id,
+            int instance,
+            int parallelismDegree,
+            long windowSize,
+            long windowSlide,
+            WoostTimeWindow<IN, OUT> aggregateWindow
+            ) {
+        super(id, instance, parallelismDegree, windowSize, windowSlide, aggregateWindow, new BaseKeyExtractor<IN>());
+        this.aggregateWindow = aggregateWindow;
+        this.currentWS = super.WS;
+        this.currentWA = super.WA;
+        this.paneSizeGenerator = new PaneSizeGenerator(Collections.singletonList(currentWA), Collections.singletonList(currentWS));
+        
+        // Metrics
+        throughputMetric = LiebreContext.userMetrics().newCountPerSecondMetric("throughput", "rate");
+        windowsChangeMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsChange", "count");
+        windowsTotalMetric = LiebreContext.userMetrics().newTotalCountMetric("windowsTotal", "count");
+        tuplesMetric = LiebreContext.userMetrics().newTotalCountMetric("tuples", "count"); // global tuple counts
+        memoryMetric = LiebreContext.userMetrics().newTotalCountMetric("memory", "size");
+        maxEventTimeMetric = LiebreContext.userMetrics().newTotalMaxMetric("eventtime", "max");
+        
+        // ChangeThreadLogger.log("Restart-init", this.currentWA, this.currentWS);
+        // logger.debug("initialized restartWoostAggregateWithPane with initial wa/ws: " + this.currentWA + "/" + this.currentWS);
+        logger.debug("initialized WoostAggregateWithPane with fixed wa/ws " + this.currentWA + "/" + this.currentWS);
+    }
+
+    public long getEarliestWinStartTS(long ts) {
+        long wa = currentWA;
+        long ws = currentWS;
+        long ws_wa_ceil = (long) Math.ceil((double) ws / wa);
+        long ws_wa_ceil_minus_1 = ws_wa_ceil - 1L;
+        long contributing = (ts % wa >= ws % wa && ws % wa != 0L) ? ws_wa_ceil_minus_1 : ws_wa_ceil;
+        return Math.max((ts / wa - contributing + 1) * wa, 0);
+    }
+
+    @Override
+    public void enable() {
+        super.enable();
+        throughputMetric.enable();
+        windowsChangeMetric.enable();
+        windowsTotalMetric.enable();
+        tuplesMetric.enable();
+        memoryMetric.enable();
+        maxEventTimeMetric.enable();
+    }
+
+    @Override
+    public void disable() {
+        super.disable();
+        throughputMetric.disable();
+        windowsChangeMetric.disable();
+        windowsTotalMetric.disable();
+        tuplesMetric.disable();
+        memoryMetric.disable();
+        maxEventTimeMetric.disable();
+    }
+
+    // statistics updates
+    long memoryChange;
+    long tuplesChange;
+    long windowsChange;
+
+    public List<OUT> processTupleIn1(IN t) {
+        throughputMetric.record(1);
+
+        // logger.debug("Entering processTupleIn1 () with tuple: " + t);
+        // Prepare statistics vars
+        memoryChange = 0;
+        tuplesChange = 0;
+        windowsChange = 0;
+
+        // Create result
+        List<OUT> result = new LinkedList<>();
+        List<OUT> paneAggregatedResult = new LinkedList<>();
+        Map<Long, List<OUT>> paneResultMap = new HashMap<>();
+
+        // check timestamps are not decreasing
+        checkIncreasingTimestamps(t);
+        latestTimestamp = t.getTimestamp();
+        long slidingWinStart = getEarliestWinStartTS(latestTimestamp);
+        // logger.debug("slidingWinStart: " + slidingWinStart + ", slidingWinEnd: " + (slidingWinStart + currentWS));
+        
+        long paneStartTime = paneSizeGenerator.getPaneSTsForWin(currentWA, currentWS, slidingWinStart, latestTimestamp);
+
+        // aggregate the panes
+        if (lastPaneStart < paneStartTime) {
+            List<String> keysToRemove = new ArrayList<>();
+            for (Map.Entry<String, WoostTimeWindow<IN, OUT>> entry: paneWindows.entrySet()) {
+                String key = entry.getKey();
+                WoostTimeWindow<IN, OUT> pastPane = entry.getValue();
+                // logger.debug("processing key: " + key + ", pane/window: " + pastPane);
+                
+                pastPane.setLatestStimulus(t.getStimulus());
+                paneAggregatedResult.addAll(pastPane.getAggregatedResultPerKey(lastPaneStart, t.getStimulus()));
+
+                tuplesChange -= pastPane.getNumberOfTuples();
+                memoryChange -= pastPane.getSizeInBytes();
+                // logger.debug("(before slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
+                pastPane.slideTo(paneStartTime);
+                tuplesChange += pastPane.getNumberOfTuples();
+                memoryChange += pastPane.getSizeInBytes();
+                // logger.debug("(after slideTo) tuplesChange = " + tuplesChange + ", memoryChange = " + memoryChange);
+
+                if (pastPane.isEmpty()) {
+                    keysToRemove.add(key);
+                    windowsChange--;
+                }
+                // logger.debug("keysToremove: " + keysToRemove + ", windowsChange: " + windowsChange);
+                // logger.debug("windowsChange = " + windowsChange);
+            }
+
+            for (String k: keysToRemove) {
+                paneWindows.remove(k);
+            }
+
+            if (!paneAggregatedResult.isEmpty()) {
+                paneResultMap.put(lastPaneStart, new LinkedList<>(paneAggregatedResult));
+            }
+            
+            // logger.debug("result for the pane [" + lastPaneStart + "," + paneStartTime + "): " + paneResultMap);
+            globalPaneResults.putAll(paneResultMap);
+            // logger.debug("globalPaneResults: " + globalPaneResults);
+            lastPaneStart = paneStartTime;
+        }
+
+        if (lastPaneStart != -1) {
+            while (earliestWinLeftBoundary != -1 && earliestWinLeftBoundary < slidingWinStart) {
+                List<OUT> panesInWin = new ArrayList<>();
+                
+                for (Map.Entry<Long, List<OUT>> entry: globalPaneResults.entrySet()) {
+                    long paneST = entry.getKey();
+                    if (paneST >= earliestWinLeftBoundary && paneST < (earliestWinLeftBoundary + currentWS)) {
+                        List<OUT> paneResult = entry.getValue();
+                        if (paneResult != null) {
+                            panesInWin.addAll(paneResult);
+                        } 
+                    }
+                }
+
+                List<OUT> finalSlidingWinResult = aggregateWindow.mergeSlidingWin(panesInWin, earliestWinLeftBoundary, t.getStimulus());
+                result = finalSlidingWinResult;
+                logger.debug("window [" + earliestWinLeftBoundary + "," + (earliestWinLeftBoundary + currentWS) + "): " + result);
+
+                earliestWinLeftBoundary += currentWA;
+            }
+        }
+
+        String k = keyExtractor.getKey(t);
+        // logger.debug("extracted key: " + k);
+        if (!paneWindows.containsKey(k)) {
+            WoostTimeWindow<IN, OUT> newPane = aggregateWindow.woostFactory();
+            newPane.setKey(k);
+            newPane.setInstanceNumber(instance);
+            newPane.setParallelismDegree(parallelismDegree);
+            newPane.slideTo(paneStartTime);
+            paneWindows.put(k, newPane);
+
+            windowsChange++;
+            totalPaneWindows++;
+            windowsTotalMetric.record(1);
+        }
+        // logger.debug("(adding the tuple) windowsChange: " + windowsChange + ", totalPaneWindows: " + totalPaneWindows);
+        memoryChange -= paneWindows.get(k).getSizeInBytes();
+        // logger.debug("(before adding the tuple) memoryChange = " + memoryChange);
+        paneWindows.get(k).add(t);
+        memoryChange += paneWindows.get(k).getSizeInBytes(); // memory changes caused by adding the tuple
+        totalMemory += paneWindows.get(k).getSizeInBytes();
+        // logger.debug("(after adding the tuple) memoryChange = " + memoryChange + ", totalMemory = " + totalMemory);
+        tuplesChange++;
+        totalTuples++;
+        // logger.debug("tuplesChange = " + tuplesChange + ", totalTuples = " + totalTuples);
+
+        earliestWinLeftBoundary = slidingWinStart;
+        // logger.debug("lastPaneStart: " + lastPaneStart + ", earliestWinLeftBoundary: " + earliestWinLeftBoundary);
+
+        // Update metrics
+        maxEventTimeMetric.record(t.getTimestamp());
+        memoryMetric.record(memoryChange);
+        tuplesMetric.record(tuplesChange);
+        windowsChangeMetric.record(windowsChange);
+
+        // logger.debug("final returned result: " + result);
+        return result;
+    }
+}
