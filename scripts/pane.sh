@@ -7,7 +7,8 @@ policy=$3 # strict/restart
 mode=$4 # pane/sw (single window)
 agg=$5 # counter/heavy
 selection=${6:-all} # default run all the (wa,ws)
-combo_mode=${7:-product} # default product
+input=$7
+combo_mode=${8:-product} # default product
 
 base_folder="./data/output/${usecase}/${combo_mode}/${sort}/${policy}/${mode}"
 
@@ -20,8 +21,7 @@ if [ "$usecase" == "linearroad" ]; then
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
     # input_file="live"
-    # input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key15000.csv"
-    input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key10000.csv"
+    input_file="${input:-./data/input/synthetic_rate10000_key10000.csv}"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
@@ -29,10 +29,9 @@ else
 fi
 
 # global settings
-# duration=(360000) # ms
 watermark_interval=200 # ms
-interval=950000
-nanoSleep_list=(0) # rate: only flowControl
+interval=300000
+nanoSleep_list=(0)
 repetition_list=(1) 
 
 build_common_args() {
@@ -68,6 +67,19 @@ build_common_args() {
 
     echo "$common"
 }
+
+extract_realrate_label() {
+    local filepath="$1"
+    local filename
+    filename=$(basename "$filepath")
+    # match names like synthetic_rate5000_key10000.csv
+    if [[ "$filename" =~ synthetic_rate([0-9]+)_key[0-9]+\.csv ]]; then
+        echo "realrate${BASH_REMATCH[1]}"
+    else
+        echo "realrate"
+    fi
+}
+
 uniq_append() {
   local -n arr=$1; local val=$2
   for x in "${arr[@]}"; do [[ "$x" == "$val" ]] && return; done
@@ -103,7 +115,11 @@ local combo_mode="$1"
     for nanoSleep in "${nanoSleep_list[@]}"; do
         for repetition in "${repetition_list[@]}"; do
             if [ "$nanoSleep" -eq 0 ]; then
-                rate="flowControl"
+                if [ "$usecase" == "synthetic" ]; then
+                    rate=$(extract_realrate_label "$input_file")
+                else
+                    rate="realrate"
+                fi
             else
                 rate=$((1000000000/nanoSleep))
             fi
@@ -137,61 +153,61 @@ local combo_mode="$1"
             echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
             echo "pair_count=${pair_count}, interval=${interval}, total_duration=${total_duration}"
 
-            # mvn exec:java -Dexec.mainClass="${main_class}" \
-            # -Dexec.args="${args}" \
-            # -Dlog4j2.configurationFile=log4j-silent.xml
             mvn exec:java -Dexec.mainClass="${main_class}" \
             -Dexec.args="${args}" \
-            -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            -Dlog4j2.configurationFile=log4j-silent.xml
+            # mvn exec:java -Dexec.mainClass="${main_class}" \
+            # -Dexec.args="${args}" \
+            # -Dexec.redirectOutput=true >> "$log_file" 2>&1
         done
     done
 }
 
-# sw: no swich, every (wa,ws) runs for interval
-run_exp_sw() {
-    local -a pairs=( "$@" )
-    local per_run_len="${interval}"
+# # sw: no swich, every (wa,ws) runs for interval
+# run_exp_sw() {
+#     local -a pairs=( "$@" )
+#     local per_run_len="${interval}"
 
-    for nanoSleep in "${nanoSleep_list[@]}"; do
-        for repetition in "${repetition_list[@]}"; do
-            for p in "${pairs[@]}"; do
-                IFS=',' read -r wa ws <<< "$p"
-                if [ "$nanoSleep" -eq 0 ]; then
-                    rate="flowControl"
-                else
-                    rate=$((1000000000/nanoSleep))
-                fi
+#     for nanoSleep in "${nanoSleep_list[@]}"; do
+#         for repetition in "${repetition_list[@]}"; do
+#             for p in "${pairs[@]}"; do
+#                 IFS=',' read -r wa ws <<< "$p"
+#                 if [ "$nanoSleep" -eq 0 ]; then
+#                     rate="flowControl"
+#                 else
+#                     rate=$((1000000000/nanoSleep))
+#                 fi
 
-                local common_args
-                common_args=$(build_common_args "$nanoSleep" "$per_run_len")
-                local id1="${per_run_len}/${wa}/${ws}/${agg}/${rate}/${repetition}"
-                local target_folder="${base_folder}/${id1}"
+#                 local common_args
+#                 common_args=$(build_common_args "$nanoSleep" "$per_run_len")
+#                 local id1="${per_run_len}/${wa}/${ws}/${agg}/${rate}/${repetition}"
+#                 local target_folder="${base_folder}/${id1}"
 
-                if [ -d "$target_folder" ]; then
-                    echo "cleaning stats files"
-                    rm -rf "${target_folder:?}"/*
-                fi
-                # Create folder with id in base folder
-                mkdir -p "$target_folder"
+#                 if [ -d "$target_folder" ]; then
+#                     echo "cleaning stats files"
+#                     rm -rf "${target_folder:?}"/*
+#                 fi
+#                 # Create folder with id in base folder
+#                 mkdir -p "$target_folder"
 
-                local args="-s ${target_folder} -wa ${wa} -ws ${ws} -policy ${policy} -e false -agg ${agg} ${common_args}"
-                local log_file="${target_folder}/output.log"       
+#                 local args="-s ${target_folder} -wa ${wa} -ws ${ws} -policy ${policy} -e false -agg ${agg} ${common_args}"
+#                 local log_file="${target_folder}/output.log"       
 
-                echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
+#                 echo "starting experiment for ${usecase}/${sort}/${policy}/${mode}/${id1}"
 
-                mvn exec:java -Dexec.mainClass="${main_class}" \
-                            -Dexec.args="${args}" \
-                            -Dlog4j2.configurationFile=log4j-silent.xml
-                # mvn exec:java -Dexec.mainClass="${main_class}" \
-                #                 -Dexec.args="${args}" \
-                #                 -Dexec.redirectOutput=true >> "$log_file" 2>&1         
-            done
-        done
-    done
-}
+#                 mvn exec:java -Dexec.mainClass="${main_class}" \
+#                             -Dexec.args="${args}" \
+#                             -Dlog4j2.configurationFile=log4j-silent.xml
+#                 # mvn exec:java -Dexec.mainClass="${main_class}" \
+#                 #                 -Dexec.args="${args}" \
+#                 #                 -Dexec.redirectOutput=true >> "$log_file" 2>&1         
+#             done
+#         done
+#     done
+# }
 
-all_pairs=("2,600" "2,750" "2,900" "4,600" "4,750" "4,900" "6,600" "6,750" "6,900")
-selelected_group=()
+all_pairs=("2,60" "2,75" "2,90" "4,60" "4,75" "4,90" "6,60" "6,75" "6,90")
+selected_group=()
 
 if [ "$selection" == "all" ]; then
     selected_group=( "${all_pairs[@]}" )

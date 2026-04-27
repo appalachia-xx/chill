@@ -74,13 +74,14 @@ public class WindowSyntheticPane implements WoostTimeWindow<SyntheticInput, Synt
 
     public List<SyntheticOutput> getAggregatedResultPerKey(long paneStartTime, long stimulus) {
         if (squareSum == 0) return new ArrayList<>();
+        List<SyntheticOutput> out = new ArrayList<>(1);
 
         long paneAggregationStartNS = System.nanoTime();
+        
+        out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), squareSum, stimulus));
+
         long paneAggregationEndNS = System.nanoTime();
         OperatorCostProfiler.get().recordPaneAggregation(paneAggregationEndNS - paneAggregationStartNS);
-
-        List<SyntheticOutput> out = new ArrayList<>(1);
-        out.add(new SyntheticOutput(paneStartTime, Long.parseLong(key), squareSum, stimulus));
 
         return out;
     }
