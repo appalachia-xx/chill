@@ -10,7 +10,6 @@
 ./scripts/pane.sh synthetic unsorted strict pane heavy group2
 ./scripts/pane.sh synthetic unsorted strict pane heavy group3
 
-
 ./scripts/pane.sh linearroad sorted _ sw heavy group2
 ./scripts/pane.sh linearroad sorted _ sw heavy group3
 ./scripts/pane.sh linearroad sorted restart pane heavy group2

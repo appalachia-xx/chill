@@ -1,6 +1,5 @@
 #!/bin/bash
 
-# Define base folder and input file
 usecase=$1 # linearroad/synthetic
 sort=$2 # sorted/unsorted
 policy=$3 # strict/restart
@@ -19,20 +18,17 @@ if [ "$usecase" == "linearroad" ]; then
     fi
     main_class="usecases.linearroad.QueryCountConsecutiveStops"
 elif [ "$usecase" == "synthetic" ]; then
-    # input_file="live"
-    input_file="/home/jingyu/chill/data/input/synthetic_rate10000_key15000.csv"
+    input_file="live"
     main_class="usecases.synthetic.QuerySynthetic"
 else
     echo "invalid usecase: $usecase"
     exit 1
 fi
 
-# global settings
-# duration=(360000) # ms  
 watermark_interval=200 # ms
-interval=1000000
-nanoSleep_list=(100000) # rate: only flowControl
-repetition_list=(1) 
+interval=360000
+nanoSleep_list=(0) # flowControl
+repetition_list=(1 2 3 4 5) 
 
 build_common_args() {
     local nanoSleep="$1"
@@ -135,12 +131,12 @@ local combo_mode="$1"
             echo "starting experiment for ${usecase}/${combo_mode}/${sort}/${policy}/${mode}/${id1}"
             echo "pair_count=${pair_count}, interval=${interval}, total_duration=${total_duration}"
 
-            # mvn exec:java -Dexec.mainClass="${main_class}" \
-            # -Dexec.args="${args}" \
-            # -Dlog4j2.configurationFile=log4j-silent.xml
             mvn exec:java -Dexec.mainClass="${main_class}" \
             -Dexec.args="${args}" \
-            -Dexec.redirectOutput=true >> "$log_file" 2>&1
+            -Dlog4j2.configurationFile=log4j-silent.xml
+            # mvn exec:java -Dexec.mainClass="${main_class}" \
+            # -Dexec.args="${args}" \
+            # -Dexec.redirectOutput=true >> "$log_file" 2>&1
         done
     done
 }
@@ -188,7 +184,7 @@ run_exp_sw() {
     done
 }
 
-group1=("2,600" "2,750" "2,900" "4,600" "4,750" "4,900" "6,600" "6,750" "6,900")
+group1=("1,90" "1,120" "1,150" "7,90" "7,120" "7,150" "20,90" "20,120" "20,150")
 group2=("1,90")
 group3=("20,150")
 
