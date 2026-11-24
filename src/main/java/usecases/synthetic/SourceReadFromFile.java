@@ -114,10 +114,15 @@ public class SourceReadFromFile implements SourceFunction<SyntheticInput> {
                 break;
             case REALRATE:
                 // firstInvocationTs; system time when sending the tuple in the first place
-                // firstTupleTs: event ts for the first tuple
-                // result.getTimestamp(): event ts for the current tuple
-                while ((System.currentTimeMillis() - firstInvocationTs) < (result.getTimestamp()-firstTupleTs)*1000) {
-                    // busy wait
+                // firstTupleTs: event ts for the first tuple (ms)
+                // result.getTimestamp(): event ts for the current tuple (ms)
+                long sleepMs = (result.getTimestamp() - firstTupleTs) - (System.currentTimeMillis() - firstInvocationTs);
+                if (sleepMs > 0) {
+                    try {
+                        Thread.sleep(sleepMs);
+                    } catch (InterruptedException e) {
+                        Thread.currentThread().interrupt();
+                    }
                 }
                 break;
             default:

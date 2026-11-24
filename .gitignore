@@ -1,5 +1,6 @@
 data/
 jupyter/exps/*
+jupyter/lic_demo_exps/*
 jupyter/wise_exps/*
 !jupyter/exps/exp16-7
 jupyter/example_exps/*
